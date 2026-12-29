@@ -176,13 +176,40 @@ class TetrisView(context: Context) : View(context) {
 
     private fun rotate() {
         if (current.type == 3) return
+
+        // Rotate the piece, then try a small set of kick offsets. Besides the
+        // usual horizontal wall-kicks, downward kicks let a vertical piece pass
+        // through a narrow upper channel and rotate once a wider cavity opens
+        // below it. Every candidate is checked against the settled board.
         val rotated = current.cells.map { intArrayOf(1 - it[1], it[0]) }.toTypedArray()
         val minX = rotated.minOf { it[0] }
         val minY = rotated.minOf { it[1] }
         rotated.forEach { it[0] -= minX; it[1] -= minY }
-        for (kick in intArrayOf(0, -1, 1, -2, 2)) {
-            if (valid(current, kick, 0, rotated)) {
-                current.x += kick
+
+        val kicks = buildList {
+            add(0 to 0)
+            add(-1 to 0)
+            add(1 to 0)
+            add(-2 to 0)
+            add(2 to 0)
+            // Search progressively lower positions before trying wider
+            // diagonal adjustments. This is the important cavity-entry case.
+            for (down in 1..4) add(0 to down)
+            for (down in 1..3) {
+                add(-1 to down)
+                add(1 to down)
+            }
+            add(-2 to 1)
+            add(2 to 1)
+            add(0 to -1)
+            add(-1 to -1)
+            add(1 to -1)
+        }
+
+        for ((kickX, kickY) in kicks) {
+            if (valid(current, kickX, kickY, rotated)) {
+                current.x += kickX
+                current.y += kickY
                 current.cells = rotated
                 return
             }
