@@ -62,12 +62,21 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         selectedR = -1; selectedC = -1; currentSide = 1; setup = mode == Mode.DEPLOY
         gameOver = false; winner = -1; settingsOpen = false
         if (mode == Mode.DEPLOY) {
-            val blue = pieceSet(0).shuffled().toMutableList()
-            val red = pieceSet(1).shuffled().toMutableList()
-            var k = 0
-            for (r in 0..4) for (c in 0..4) board[r][c] = blue[k++]
-            k = 0
-            for (r in 7..11) for (c in 0..4) board[r][c] = red[k++]
+            fun deploy(side: Int) {
+                val rows = if (side == 0) 0..5 else 6..11
+                val camps = if (side == 0) setOf(1 to 1, 1 to 3, 2 to 2, 3 to 1, 3 to 3)
+                    else setOf(8 to 1, 8 to 3, 9 to 2, 10 to 1, 10 to 3)
+                val slots = rows.flatMap { r -> (0..4).map { c -> r to c } }.filter { it !in camps }.shuffled().toMutableList()
+                val pieces = pieceSet(side).shuffled().toMutableList()
+                val flag = pieces.first { it.rank == -1 }; pieces.remove(flag)
+                val hqRow = if (side == 0) 5 else 6
+                val flagCol = listOf(1, 3).random()
+                board[hqRow][flagCol] = flag
+                slots.remove(hqRow to flagCol)
+                var i = 0
+                for ((r, c) in slots) if (i < pieces.size) board[r][c] = pieces[i++]
+            }
+            deploy(0); deploy(1)
             status = if (vsAi) "调整红方布阵，电脑已完成布阵" else "调整双方布阵，完成后开始"
         } else {
             val all = (pieceSet(0) + pieceSet(1)).shuffled().toMutableList()
@@ -122,15 +131,62 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         fun nodeX(r: Int, col: Int) = boardLeft + (if (landscape) r else col) * cell
         fun nodeY(r: Int, col: Int) = boardTop + (if (landscape) col else r) * cell
 
-        // Traditional 5 x 12 military-chess route board: intersections, roads,
-        // railway corridors, camps and headquarters rather than checkerboard tiles.
+        // Traditional Luzhanqi: posts, camps, headquarters, frontline and mountain barriers.
         paint.color = Color.rgb(31, 31, 31)
-        canvas.drawRoundRect(RectF(boardLeft - cell * .48f, boardTop - cell * .48f,
-            boardLeft + boardW + cell * .48f, boardTop + boardH + cell * .48f),
-            8f * density, 8f * density, paint)
-        paint.color = Color.rgb(116, 116, 116)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.35f * density
+        canvas.drawRoundRect(RectF(boardLeft-cell*.48f,boardTop-cell*.48f,boardLeft+boardW+cell*.48f,boardTop+boardH+cell*.48f),8f*density,8f*density,paint)
+        val campNodes = listOf(1 to 1,1 to 3,2 to 2,3 to 1,3 to 3,8 to 1,8 to 3,9 to 2,10 to 1,10 to 3)
+        // Thin road links; the two mountain positions interrupt the center boundary.
+        paint.color=Color.rgb(105,105,105); paint.style=Paint.Style.STROKE; paint.strokeWidth=1.15f*density
+        for(r in 0..11) for(col in 0..4) {
+            if(col<4) canvas.drawLine(nodeX(r,col),nodeY(r,col),nodeX(r,col+1),nodeY(r,col+1),paint)
+            if(r<11 && !(r==5 && (col==1 || col==3))) canvas.drawLine(nodeX(r,col),nodeY(r,col),nodeX(r+1,col),nodeY(r+1,col),paint)
+        }
+        // Diagonal roads enter and leave camps.
+        paint.color=Color.rgb(125,125,125)
+        for((r,c) in campNodes) for(dr in -1..1 step 2) for(dc in -1..1 step 2) {
+            val nr=r+dr; val nc=c+dc
+            if(nr in 0..11 && nc in 0..4) canvas.drawLine(nodeX(r,c),nodeY(r,c),nodeX(nr,nc),nodeY(nr,nc),paint)
+        }
+        // Three railway corridors and the three legal frontline crossings.
+        paint.color=Color.rgb(168,168,168); paint.strokeWidth=2.5f*density
+        for(col in listOf(0,2,4)) canvas.drawLine(nodeX(0,col),nodeY(0,col),nodeX(11,col),nodeY(11,col),paint)
+        for(r in listOf(1,4,7,10)) canvas.drawLine(nodeX(r,0),nodeY(r,0),nodeX(r,4),nodeY(r,4),paint)
+        for(col in listOf(0,2,4)) canvas.drawLine(nodeX(5,col),nodeY(5,col),nodeX(6,col),nodeY(6,col),paint)
+        paint.style=Paint.Style.FILL
+        // Ten round camps, marked with a double ring.
+        for((r,col) in campNodes) {
+            val x=nodeX(r,col); val y=nodeY(r,col)
+            paint.color=Color.rgb(24,24,24); canvas.drawCircle(x,y,cell*.34f,paint)
+            paint.color=Color.rgb(176,176,176); paint.style=Paint.Style.STROKE; paint.strokeWidth=1.8f*density
+            canvas.drawCircle(x,y,cell*.34f,paint); canvas.drawCircle(x,y,cell*.25f,paint)
+            paint.style=Paint.Style.FILL; paint.color=Color.rgb(178,178,178)
+            paint.textSize=(cell*.12f).coerceAtLeast(5f*density); paint.typeface=android.graphics.Typeface.DEFAULT
+            canvas.drawText("营",x,y+paint.textSize*.35f,paint)
+        }
+        // Two headquarters per side are the inner two stations of each half.
+        for((r,col) in listOf(5 to 1,5 to 3,6 to 1,6 to 3)) {
+            val x=nodeX(r,col); val y=nodeY(r,col)
+            val box=RectF(x-cell*.38f,y-cell*.30f,x+cell*.38f,y+cell*.30f)
+            paint.color=Color.rgb(22,22,22); canvas.drawRoundRect(box,3f*density,3f*density,paint)
+            paint.color=Color.rgb(205,205,205); paint.style=Paint.Style.STROKE; paint.strokeWidth=1.8f*density
+            canvas.drawRoundRect(box,3f*density,3f*density,paint); paint.style=Paint.Style.FILL
+            paint.textSize=(cell*.13f).coerceAtLeast(5f*density); paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
+            canvas.drawText("本营",x,y+paint.textSize*.35f,paint)
+        }
+        // Two mountain barriers between the halves; no road crosses them.
+        for(col in listOf(1,3)) {
+            val x=(nodeX(5,col)+nodeX(6,col))/2f; val y=(nodeY(5,col)+nodeY(6,col))/2f
+            paint.color=Color.rgb(28,28,28); canvas.drawCircle(x,y,cell*.25f,paint)
+            paint.color=Color.rgb(145,145,145); paint.style=Paint.Style.STROKE; paint.strokeWidth=1.6f*density
+            canvas.drawCircle(x,y,cell*.25f,paint); canvas.drawCircle(x,y,cell*.16f,paint)
+            paint.style=Paint.Style.FILL; paint.textSize=(cell*.10f).coerceAtLeast(4f*density)
+            paint.color=Color.rgb(180,180,180); canvas.drawText("山",x,y+paint.textSize*.35f,paint)
+        }
+        // Three frontline crossings.
+        for(col in listOf(0,2,4)) {
+            val x=(nodeX(5,col)+nodeX(6,col))/2f; val y=(nodeY(5,col)+nodeY(6,col))/2f
+            paint.color=Color.rgb(185,185,185); canvas.drawRect(x-cell*.10f,y-cell*.10f,x+cell*.10f,y+cell*.10f,paint)
+        }
         for (r in 0..11) for (col in 0..4) {
             val x = nodeX(r, col); val y = nodeY(r, col)
             if (col < 4) canvas.drawLine(x, y, nodeX(r, col + 1), nodeY(r, col + 1), paint)
