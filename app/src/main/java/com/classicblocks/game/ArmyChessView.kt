@@ -95,6 +95,8 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         paint.textSize = (u * .024f).coerceIn(10f, 15f)
         val modeText = if (mode == Mode.DEPLOY) "布阵军棋" else "翻棋暗棋"
         canvas.drawText("$modeText  ·  ${if (setup) "布阵阶段" else if (gameOver) "对局结束" else if (currentSide == 1) "红方回合" else "蓝方回合"}", w / 2f, 66f * density + paint.textSize, paint)
+        paint.color = Color.LTGRAY; paint.textSize = (u * .021f).coerceIn(9f, 13f); paint.typeface = android.graphics.Typeface.DEFAULT
+        canvas.drawText(status, w / 2f, 84f * density, paint)
 
         val topReserve = 92f * density
         val bottomReserve = 104f * density
@@ -233,12 +235,13 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
     private fun onCell(r: Int, c: Int) {
         val p = board[r][c]
         if (setup) {
-            if (p != null && p.side != 1) return
             if (selectedR < 0) {
                 if (p != null) { selectedR = r; selectedC = c }
             } else {
                 val old = board[selectedR][selectedC]
-                if (p == null || p.side == 1) {
+                val owner = old?.side
+                val inOwnerZone = owner != null && if (owner == 0) r in 0..4 else r in 7..11
+                if (owner != null && inOwnerZone && (p == null || p.side == owner)) {
                     board[selectedR][selectedC] = p
                     board[r][c] = old
                 }
@@ -271,7 +274,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         if (kotlin.math.abs(r - sr) + kotlin.math.abs(c - sc) != 1) {
             selectedR = -1; selectedC = -1; invalidate(); return
         }
-        if (attacker.rank <= -1) { selectedR = -1; selectedC = -1; invalidate(); return }
+        if (attacker.rank <= 1) { selectedR = -1; selectedC = -1; invalidate(); return }
         if (p == null) {
             board[r][c] = attacker; board[sr][sc] = null
         } else {
@@ -283,6 +286,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
     }
 
     private fun resolveBattle(sr: Int, sc: Int, r: Int, c: Int, a: Piece, d: Piece) {
+        a.revealed = true
         d.revealed = true
         when {
             d.rank == -1 -> { gameOver = true; winner = a.side; status = "军旗被夺，${if (winner == 1) "红方" else "蓝方"}胜利" }
