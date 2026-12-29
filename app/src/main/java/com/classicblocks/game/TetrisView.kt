@@ -356,32 +356,42 @@ class TetrisView(context: Context) : View(context) {
         val titleSize = (unit * .045f).coerceIn(14f, 23f)
         text(canvas, "经典方块", w / 2f, h * .055f, titleSize, Paint.Align.CENTER)
         val statSize = (unit * .027f).coerceIn(9f, 14f)
-        text(canvas, "分数  $score", w * .25f, h * .105f, statSize, Paint.Align.CENTER)
-        text(canvas, "最高  $high", w * .50f, h * .105f, statSize, Paint.Align.CENTER)
-        text(canvas, "消行  $lines", w * .75f, h * .105f, statSize, Paint.Align.CENTER)
+        val statsCenter = controlCenter(15,w,h,.5f,.105f)
+        val statsScale = controlScale(15)
+        canvas.save()
+        canvas.translate(statsCenter.first,statsCenter.second)
+        canvas.scale(statsScale,statsScale)
+        text(canvas, "分数  $score", -w*.25f, statSize*.35f, statSize, Paint.Align.CENTER)
+        text(canvas, "最高  $high", 0f, statSize*.35f, statSize, Paint.Align.CENTER)
+        text(canvas, "消行  $lines", w*.25f, statSize*.35f, statSize, Paint.Align.CENTER)
+        canvas.restore()
+        controlDragRects[15] = RectF(statsCenter.first-w*.43f*statsScale,statsCenter.second-statSize*statsScale,
+            statsCenter.first+w*.43f*statsScale,statsCenter.second+statSize*statsScale)
 
-        val boardAreaW = w * .39f
-        val boardAreaH = h * .70f
+        val boardScale = controlScale(13)
+        val boardAreaW = w * .39f * boardScale
+        val boardAreaH = h * .70f * boardScale
         cell = minOf(boardAreaW / cols, boardAreaH / rows)
         boardWidth = cell * cols
         boardHeight = cell * rows
-        val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
-        val defaultBoardCenter = .5f
-        val boardCenterX = (prefs.getFloat("cover_board_x", defaultBoardCenter) * w)
-            .coerceIn(boardWidth / 2f + w * .02f, w - boardWidth / 2f - w * .02f)
+        val boardCenter = controlCenter(13,w,h,.5f,.495f)
+        val boardCenterX = boardCenter.first.coerceIn(boardWidth / 2f + w * .02f, w - boardWidth / 2f - w * .02f)
         boardLeft = boardCenterX - boardWidth / 2f
-        boardTop = h * .145f
+        boardTop = (boardCenter.second-boardHeight/2f).coerceIn(h*.13f,h*.78f-boardHeight)
         boardDragRect = RectF(boardLeft, boardTop, boardLeft + boardWidth, boardTop + boardHeight)
+        controlDragRects[13] = RectF(boardDragRect)
 
         drawBoard(canvas)
 
         // The cover layout has a dedicated NEXT preview opposite the control cluster.
-        val previewCenterX = if (controlsOnLeft) w * .82f else w * .18f
-        val previewTop = boardTop + boardHeight * .12f
-        val previewWidth = w * .17f
-        val previewHeight = h * .22f
-        val previewRect = RectF(previewCenterX-previewWidth/2f, previewTop,
-            previewCenterX+previewWidth/2f, previewTop+previewHeight)
+        val previewCenter = controlCenter(14,w,h,if (controlsOnLeft) .82f else .18f,.31f)
+        val previewScale = controlScale(14)
+        val previewCenterX = previewCenter.first
+        val previewWidth = w * .17f * previewScale
+        val previewHeight = h * .22f * previewScale
+        val previewRect = RectF(previewCenterX-previewWidth/2f, previewCenter.second-previewHeight/2f,
+            previewCenterX+previewWidth/2f, previewCenter.second+previewHeight/2f)
+        controlDragRects[14] = RectF(previewRect)
         paint.color = Color.rgb(18,18,18)
         paint.style = Paint.Style.FILL
         canvas.drawRoundRect(previewRect, 7f, 7f, paint)
