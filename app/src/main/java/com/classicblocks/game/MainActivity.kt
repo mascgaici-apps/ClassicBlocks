@@ -11,7 +11,7 @@ class MainActivity:Activity(){
   "tetris"->{currentGame="tetris";setContentView(TetrisView(this))}
   "gomoku"->{currentGame="gomoku";setContentView(GomokuView(this){showSelect()})}
   "snake"->{currentGame="snake";setContentView(SnakeView(this){showSelect()})}
-  "sudoku"->{currentGame="sudoku";setContentView(SudokuView(this){showSelect()})}
+  "2048"->{currentGame="2048";setContentView(Game2048View(this){showSelect()})}
  }})}
  override fun onBackPressed(){if(currentGame!=null)showSelect()else super.onBackPressed()}
  override fun onPause(){contentRoot()?.let{when(it){is TetrisView->it.pauseForLifecycle();is SnakeView->it.pauseForLifecycle()}};super.onPause()}
