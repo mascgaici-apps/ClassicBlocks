@@ -35,6 +35,9 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     private var downY = 0f
     private var dragX = 0f
     private var dragY = 0f
+    // Keep the exact point grabbed inside the piece attached to the finger.
+    private var dragAnchorX = 0.5f
+    private var dragAnchorY = 0.5f
     private var boardRect = RectF()
     private var cell = 0f
     private val trayRects = Array(3) { RectF() }
@@ -250,7 +253,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             if (p != null) {
                 val (rows, cols) = dims(p)
                 val unit = min(cell * .78f, 27f*d)
-                val left = dragX - cols*unit/2f; val top = dragY - rows*unit/2f
+                val left = dragX - cols*unit*dragAnchorX; val top = dragY - rows*unit*dragAnchorY
                 p.cells.forEach { (r,c) ->
                     val rect=RectF(left+c*unit,top+r*unit,left+(c+1)*unit,top+(r+1)*unit)
                     drawBlockCell(canvas, rect, true)
@@ -346,7 +349,13 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
 
     private fun updateLandingPreview(x: Float, y: Float) {
         val piece = pieces.getOrNull(selected)
-        val target = boardCell(x,y)
+        val target = piece?.let {
+            val (rows, cols) = dims(it)
+            val dragUnit = min(cell * .78f, 27f*d)
+            val centerX = x + (0.5f - dragAnchorX) * cols * dragUnit
+            val centerY = y + (0.5f - dragAnchorY) * rows * dragUnit
+            boardCell(centerX, centerY)
+        }
         preview = if (piece != null && target != null) {
             val origin = placementOrigin(piece,target)
             if (fits(piece,origin.first,origin.second)) origin else null
@@ -359,7 +368,21 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                 if (lineClearActive) return true
                 downX=event.x;downY=event.y;dragX=event.x;dragY=event.y;dragging=false;preview=null
                 if (homeRect.contains(event.x,event.y)||restartRect.contains(event.x,event.y)||continueRect.contains(event.x,event.y)) return true
-                for(i in 0..2) if(trayRects[i].contains(event.x,event.y)&&pieces[i]!=null) { selected=i;dragging=true;updateLandingPreview(event.x,event.y);invalidate();return true }
+                for(i in 0..2) if(trayRects[i].contains(event.x,event.y)&&pieces[i]!=null) {
+                    selected=i
+                    val piece=pieces[i]!!
+                    val box=trayRects[i]
+                    val (rows,cols)=dims(piece)
+                    val trayUnit=min(min(box.width()/(cols+1.0f),box.height()/(rows+1.0f)),27f*d)
+                    val pieceLeft=box.centerX()-cols*trayUnit/2f
+                    val pieceTop=box.centerY()-rows*trayUnit/2f
+                    dragAnchorX=((event.x-pieceLeft)/(cols*trayUnit)).coerceIn(0f,1f)
+                    dragAnchorY=((event.y-pieceTop)/(rows*trayUnit)).coerceIn(0f,1f)
+                    dragging=true
+                    updateLandingPreview(event.x,event.y)
+                    invalidate()
+                    return true
+                }
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
