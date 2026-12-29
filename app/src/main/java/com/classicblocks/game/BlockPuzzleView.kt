@@ -154,7 +154,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         paint.color = Color.rgb(25,25,25); canvas.drawRoundRect(boardRect, 7f*d, 7f*d, paint)
         for (r in 0..9) for (c in 0..9) {
             val x = boardRect.left + c * cell; val y = boardRect.top + r * cell
-            val rect = RectF(x + gap/2, y + gap/2, x + cell - gap/2, y + cell - gap/2)
+            val rect = RectF(x, y, x + cell, y + cell)
             if (board[r][c]) drawBlockCell(canvas, rect, false)
             else { paint.color = Color.rgb(48,48,48); canvas.drawRoundRect(rect, 3f*d, 3f*d, paint) }
         }
@@ -193,7 +193,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                 val unit = min(cell * .78f, 27f*d)
                 val left = dragX - cols*unit/2f; val top = dragY - rows*unit/2f
                 p.cells.forEach { (r,c) ->
-                    val rect=RectF(left+c*unit+1f*d,top+r*unit+1f*d,left+(c+1)*unit-1f*d,top+(r+1)*unit-1f*d)
+                    val rect=RectF(left+c*unit,top+r*unit,left+(c+1)*unit,top+(r+1)*unit)
                     drawBlockCell(canvas, rect, true)
                 }
             }
@@ -217,37 +217,44 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         val totalW=cols*unit; val totalH=rows*unit
         val left=box.centerX()-totalW/2f; val top=box.centerY()-totalH/2f
         piece.cells.forEach { (r,c) ->
-            val rect=RectF(left+c*unit+1f*d,top+r*unit+1f*d,left+(c+1)*unit-1f*d,top+(r+1)*unit-1f*d)
+            val rect=RectF(left+c*unit,top+r*unit,left+(c+1)*unit,top+(r+1)*unit)
             drawBlockCell(canvas, rect, ghost, highlighted)
         }
     }
 
     /** Match TetrisView's recessed LCD block: pale rim, gray channel, black center. */
+    /** Pixel geometry copied directly from TetrisView.drawBlock(). */
     private fun drawBlockCell(canvas: Canvas, rect: RectF, ghost: Boolean, highlighted: Boolean = false) {
         val size = min(rect.width(), rect.height()).coerceAtLeast(1f)
-        val inset = max(0.8f*d, size*.075f)
-        val outer = RectF(rect.left+inset, rect.top+inset, rect.right-inset, rect.bottom-inset)
-        val radius = max(1f*d, size*.08f)
+        val inset = max(0.8f, size * .075f)
+        val outer = RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
+        val radius = max(1f, size * .08f)
+
+        // Same pale-gray raised rim, dark-gray channel and black recessed center
+        // as the original Tetris game. Do not add another density-scaled inset.
+        paint.color = Color.rgb(175, 175, 175)
         paint.style = Paint.Style.FILL
-        paint.color = if (ghost) Color.rgb(115,115,115) else Color.rgb(175,175,175)
         canvas.drawRoundRect(outer, radius, radius, paint)
-        val channelInset = max(1f*d, size*.16f)
-        val channel = RectF(outer.left+channelInset, outer.top+channelInset,
-            outer.right-channelInset, outer.bottom-channelInset)
-        paint.color = if (ghost) Color.rgb(75,75,75) else Color.rgb(88,88,88)
-        canvas.drawRoundRect(channel, radius*.55f, radius*.55f, paint)
-        val centerInset = max(1f*d, size*.23f)
-        val center = RectF(outer.left+centerInset, outer.top+centerInset,
-            outer.right-centerInset, outer.bottom-centerInset)
-        paint.color = if (ghost) Color.rgb(35,35,35) else Color.BLACK
-        canvas.drawRoundRect(center, radius*.35f, radius*.35f, paint)
-        paint.color = if (ghost) Color.rgb(155,155,155) else Color.rgb(175,175,175)
+
+        val channelInset = max(1f, size * .16f)
+        val channel = RectF(outer.left + channelInset, outer.top + channelInset,
+            outer.right - channelInset, outer.bottom - channelInset)
+        paint.color = Color.rgb(88, 88, 88)
+        canvas.drawRoundRect(channel, radius * .55f, radius * .55f, paint)
+
+        val centerInset = max(1f, size * .23f)
+        val center = RectF(outer.left + centerInset, outer.top + centerInset,
+            outer.right - centerInset, outer.bottom - centerInset)
+        paint.color = Color.BLACK
+        canvas.drawRoundRect(center, radius * .35f, radius * .35f, paint)
+
+        paint.color = Color.rgb(175, 175, 175)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = max(.45f*d, size*.018f)
-        val detail = RectF(center.left+size*.035f, center.top+size*.035f,
-            center.right-size*.035f, center.bottom-size*.035f)
-        if (detail.width() > 1f*d && detail.height() > 1f*d) {
-            canvas.drawRoundRect(detail, radius*.22f, radius*.22f, paint)
+        paint.strokeWidth = max(0.45f, size * .018f)
+        val detail = RectF(center.left + size * .035f, center.top + size * .035f,
+            center.right - size * .035f, center.bottom - size * .035f)
+        if (detail.width() > 1f && detail.height() > 1f) {
+            canvas.drawRoundRect(detail, radius * .22f, radius * .22f, paint)
         }
         paint.style = Paint.Style.FILL
     }
