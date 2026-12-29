@@ -291,24 +291,26 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
                     if (gameOver || won) resetGame() else paused = false
                     return true
                 }
-                if (pauseRect.contains(x, y)) { paused = true; leftHeld = false; rightHeld = false; return true }
-                if (leftRect.contains(x, y)) leftHeld = true
-                if (rightRect.contains(x, y)) rightHeld = true
-                if (jumpRect.contains(x, y) && grounded) { vy = -420f; grounded = false; jumpHeld = true }
+                val index = e.actionIndex
+                if (pauseRect.contains(e.getX(index), e.getY(index))) {
+                    paused = true
+                    leftHeld = false
+                    rightHeld = false
+                    jumpHeld = false
+                    return true
+                }
+                updateHeldControls(e, triggerJumpAt = index)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                leftHeld = false
-                rightHeld = false
-                for (i in 0 until e.pointerCount) {
-                    val px = e.getX(i); val py = e.getY(i)
-                    if (leftRect.contains(px, py)) leftHeld = true
-                    if (rightRect.contains(px, py)) rightHeld = true
-                    if (jumpRect.contains(px, py)) jumpHeld = true
-                }
+                updateHeldControls(e)
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_POINTER_UP -> {
+                updateHeldControls(e, skipIndex = e.actionIndex)
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 leftHeld = false
                 rightHeld = false
                 jumpHeld = false
@@ -316,6 +318,26 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
             }
         }
         return true
+    }
+
+    private fun updateHeldControls(e: MotionEvent, skipIndex: Int = -1, triggerJumpAt: Int = -1) {
+        leftHeld = false
+        rightHeld = false
+        jumpHeld = false
+        for (i in 0 until e.pointerCount) {
+            if (i == skipIndex) continue
+            val px = e.getX(i)
+            val py = e.getY(i)
+            if (leftRect.contains(px, py)) leftHeld = true
+            if (rightRect.contains(px, py)) rightHeld = true
+            if (jumpRect.contains(px, py)) {
+                jumpHeld = true
+                if (i == triggerJumpAt && grounded) {
+                    vy = -420f
+                    grounded = false
+                }
+            }
+        }
     }
 
     private fun resetGame() {
