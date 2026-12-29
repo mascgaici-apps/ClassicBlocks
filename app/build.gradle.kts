@@ -17,8 +17,8 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "1.29"
+        versionCode = 31
+        versionName = "1.30"
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
