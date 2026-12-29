@@ -406,17 +406,21 @@ class TetrisView(context: Context) : View(context) {
         lcdText(canvas, "$speed", w * .86f, h * .963f, key * .20f)
 
         if (!running || lifecyclePaused || gameOver) {
-            paint.color = gray
+            paint.color = black
             paint.style = Paint.Style.FILL
             val overlay = RectF(boardLeft + 3, boardTop + boardHeight * .40f,
                 boardLeft + boardWidth - 3, boardTop + boardHeight * .60f)
             canvas.drawRect(overlay, paint)
-            paint.color = black
+            paint.color = gray
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 2f
+            paint.strokeWidth = 1.5f
             canvas.drawRect(overlay, paint)
-            lcdText(canvas, if (gameOver) "GAME OVER" else "PAUSED",
-                overlay.centerX(), overlay.centerY(), titleSize * .72f, Paint.Align.CENTER)
+            paint.style = Paint.Style.FILL
+            paint.textAlign = Paint.Align.CENTER
+            paint.textSize = titleSize * .72f
+            paint.typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+            canvas.drawText(if (gameOver) "GAME OVER" else "PAUSED",
+                overlay.centerX(), overlay.centerY(), paint)
         }
     }
 
