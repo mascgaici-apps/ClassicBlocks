@@ -8,8 +8,8 @@ import android.view.MotionEvent
 import android.view.View
 class GameSelectView(context:Context,private val onSelect:(String)->Unit):View(context){
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
- private val options=listOf("俄罗斯方块","五子棋","贪食蛇","2048","军棋","象棋","方块拼图")
- private val ids=listOf("tetris","gomoku","snake","2048","army","xiangqi","blockpuzzle")
+ private val options=listOf("俄罗斯方块","五子棋","贪食蛇","2048","军棋","象棋","方块拼图","超级玛丽")
+ private val ids=listOf("tetris","gomoku","snake","2048","army","xiangqi","blockpuzzle","platformer")
  private val keys=Array(options.size){RectF()}
  private val fg=Color.rgb(190,190,190);private val dark=Color.rgb(18,18,18);private val d=resources.displayMetrics.density
  override fun onDraw(c:Canvas){
@@ -17,7 +17,7 @@ class GameSelectView(context:Context,private val onSelect:(String)->Unit):View(c
   p.color=fg;p.textAlign=Paint.Align.CENTER;p.typeface=android.graphics.Typeface.create("monospace",android.graphics.Typeface.BOLD);p.textSize=(u*.075f).coerceIn(25f,42f)
   c.drawText("掌机游戏",w/2,h*.15f,p);p.color=Color.GRAY;p.textSize=(u*.027f).coerceIn(11f,16f);c.drawText("CLASSIC HANDHELD COLLECTION",w/2,h*.19f,p)
   p.typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD);p.textSize=(u*.047f).coerceIn(18f,27f)
-  val gap=if(h>w)7f*d else 5f*d;val rowH=minOf(43f*d,(h*.65f-gap*6f)/7f).coerceAtLeast(25f*d);val total=7*rowH+6*gap;val top=(h-total)/2f+u*.035f
+  val gap=if(h>w)7f*d else 5f*d;val rowH=minOf(43f*d,(h*.69f-gap*7f)/8f).coerceAtLeast(22f*d);val total=8*rowH+7*gap;val top=(h-total)/2f+u*.035f
   for(i in options.indices){val tw=p.measureText(options[i]);val rw=tw+34f*d;val r=RectF((w-rw)/2f,top+i*(rowH+gap),(w+rw)/2f,top+i*(rowH+gap)+rowH);keys[i]=r
    p.color=dark;p.style=Paint.Style.FILL;c.drawRoundRect(r,8f*d,8f*d,p);p.color=fg;p.style=Paint.Style.STROKE;p.strokeWidth=1.5f*d;c.drawRoundRect(r,8f*d,8f*d,p);p.style=Paint.Style.FILL
    p.color=fg;p.textSize=(u*.047f).coerceIn(17f,26f);c.drawText(options[i],w/2,r.centerY()+p.textSize*.34f,p)}
