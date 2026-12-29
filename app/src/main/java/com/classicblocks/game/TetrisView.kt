@@ -244,7 +244,7 @@ class TetrisView(context: Context) : View(context) {
         val buttonSize = (unit * .036f).coerceIn(13f, 20f)
         button(canvas, leftRect, "◀", buttonSize)
         button(canvas, rightRect, "▶", buttonSize)
-        button(canvas, pauseRect, if (running) "暂停" else "继续", buttonSize * .72f)
+        button(canvas, pauseRect, if (gameOver) "结束" else if (running) "暂停" else "继续", buttonSize * .72f)
         button(canvas, rotateRect, "旋转", buttonSize * .72f)
         button(canvas, downRect, "▼", buttonSize)
         button(canvas, restartRect, "重开", buttonSize * .72f)
@@ -313,7 +313,7 @@ class TetrisView(context: Context) : View(context) {
         val bottom = controlTop + controlHeight + h * .018f
         pauseRect = RectF(w * .10f, bottom, w * .46f, bottom + controlHeight * .82f)
         restartRect = RectF(w * .54f, bottom, w * .90f, bottom + controlHeight * .82f)
-        button(canvas, pauseRect, if (running) "暂停" else "继续", btnSize * .72f)
+        button(canvas, pauseRect, if (gameOver) "结束" else if (running) "暂停" else "继续", btnSize * .72f)
         button(canvas, restartRect, "重新开始", btnSize * .72f)
 
         val sliderY = bottom + controlHeight * .82f + h * .045f
@@ -382,19 +382,23 @@ class TetrisView(context: Context) : View(context) {
                     draggingSpeed = true
                     setSpeedFromTouch(event.x)
                 } else if (leftRect.contains(event.x, event.y)) {
-                    move(-1, 0); invalidate()
+                    if (running && !lifecyclePaused && !gameOver) { move(-1, 0); invalidate() }
                 } else if (rightRect.contains(event.x, event.y)) {
-                    move(1, 0); invalidate()
+                    if (running && !lifecyclePaused && !gameOver) { move(1, 0); invalidate() }
                 } else if (rotateRect.contains(event.x, event.y)) {
-                    rotate(); invalidate()
+                    if (running && !lifecyclePaused && !gameOver) { rotate(); invalidate() }
                 } else if (downRect.contains(event.x, event.y)) {
-                    downHeld = true
-                    if (!move(0, 1)) lockPiece()
-                    invalidate()
+                    if (running && !lifecyclePaused && !gameOver) {
+                        downHeld = true
+                        if (!move(0, 1)) lockPiece()
+                        invalidate()
+                    }
                 } else if (pauseRect.contains(event.x, event.y)) {
-                    running = !running
-                    lastDrop = System.currentTimeMillis()
-                    invalidate()
+                    if (!gameOver && !lifecyclePaused) {
+                        running = !running
+                        lastDrop = System.currentTimeMillis()
+                        invalidate()
+                    }
                 } else if (restartRect.contains(event.x, event.y)) restart()
                 return true
             }
@@ -404,6 +408,7 @@ class TetrisView(context: Context) : View(context) {
                     return true
                 }
                 if (downHeld) return true
+                if (!running || lifecyclePaused || gameOver) return true
                 val dx = event.x - touchStartX
                 val dy = event.y - touchStartY
                 val now = System.currentTimeMillis()
