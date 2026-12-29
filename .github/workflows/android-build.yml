@@ -28,15 +28,34 @@ jobs:
       - name: Prepare shared signing keystore
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         run: |
+          set -euo pipefail
           echo "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/classicblocks-signing.jks"
-          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/classicblocks-signing.jks" >> "$GITHUB_ENV"
+          KEYSTORE="$RUNNER_TEMP/classicblocks-signing.jks"
+          if [ -n "${SIGNING_KEY_ALIAS:-}" ] && keytool -list -keystore "$KEYSTORE" -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" >/dev/null 2>&1; then
+            SELECTED_ALIAS="$SIGNING_KEY_ALIAS"
+          else
+            SELECTED_ALIAS="$(keytool -list -v -keystore "$KEYSTORE" -storepass "$SIGNING_STORE_PASSWORD" 2>/dev/null | awk -F': ' '/Alias name:/{print $2; exit}')"
+          fi
+          if [ -z "$SELECTED_ALIAS" ]; then
+            echo "No key alias found in shared keystore."
+            exit 1
+          fi
+          echo "Using signing key alias discovered from shared keystore."
+          echo "ANDROID_KEYSTORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_ALIAS=$SELECTED_ALIAS" >> "$GITHUB_ENV"
       - name: Build signed APK
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK signature
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          apksigner verify --verbose "$APK"
+          apksigner verify --print-certs "$APK"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
