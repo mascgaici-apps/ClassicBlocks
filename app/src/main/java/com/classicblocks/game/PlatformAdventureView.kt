@@ -121,7 +121,7 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
                 grounded = true
             }
         }
-        for (r in blocks) {
+        for (r in blocks.toList()) {
             val horizontal = heroX + heroW > r.left + 2f && heroX < r.right - 2f
             if (!horizontal) continue
             if (vy < 0f && oldTop >= r.bottom - 5f && heroY <= r.bottom) { heroY = r.bottom; vy = 0f; jumpBuffer = 0f; blocks.remove(r); coins += 1 }
