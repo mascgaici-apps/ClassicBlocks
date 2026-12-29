@@ -7,20 +7,27 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import android.os.SystemClock
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 
 /** Drag-and-place 10x10 block puzzle. Pieces do not fall or rotate. */
-class BlockPuzzleView(context: Context, private val onHome: () -> Unit) : View(context) {
+class BlockPuzzleView(context: Context, private val mode: String = "classic", private val onHome: () -> Unit) : View(context) {
     private data class Piece(val cells: List<Pair<Int, Int>>)
     private val prefs = context.getSharedPreferences("classicblocks_block_puzzle", Context.MODE_PRIVATE)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val board = Array(10) { BooleanArray(10) }
     private var pieces = mutableListOf<Piece?>()
     private var score = 0
-    private var best = prefs.getInt("best", 0)
+    private var best = prefs.getInt("best_$mode", 0)
+    private var currentLevel = prefs.getInt("unlocked_level", 1).coerceIn(1, 50)
+    private var clearedLines = 0
+    private var levelComplete = false
+    private var startedAt = 0L
+    private var timeExpired = false
+    private val timeLimitMs = 120_000L
     private var selected = -1
     private var gameOver = false
     private var dragging = false
@@ -33,6 +40,7 @@ class BlockPuzzleView(context: Context, private val onHome: () -> Unit) : View(c
     private val trayRects = Array(3) { RectF() }
     private val homeRect = RectF()
     private val restartRect = RectF()
+    private val continueRect = RectF()
     private var preview: Pair<Int, Int>? = null
     private val d = resources.displayMetrics.density
     private val gap get() = max(2f * d, cell * .055f)
@@ -59,12 +67,17 @@ class BlockPuzzleView(context: Context, private val onHome: () -> Unit) : View(c
 
     private fun newGame() {
         for (r in 0..9) board[r].fill(false)
-        score = 0; selected = -1; gameOver = false; dragging = false
+        score = 0; selected = -1; gameOver = false; dragging = false; levelComplete = false; timeExpired = false; clearedLines = 0
+        startedAt = SystemClock.elapsedRealtime()
+        best = prefs.getInt("best_$mode", 0)
         pieces = MutableList(3) { randomPiece() }
         invalidate()
     }
 
     private fun randomPiece() = Piece(shapes[Random.nextInt(shapes.size)])
+
+    private fun levelTarget() = 2 + (currentLevel - 1) / 5
+    private fun remainingSeconds(): Int = ((timeLimitMs - (SystemClock.elapsedRealtime() - startedAt)).coerceAtLeast(0L) / 1000L).toInt()
 
     private fun dims(piece: Piece): Pair<Int, Int> =
         (piece.cells.maxOf { it.first } + 1) to (piece.cells.maxOf { it.second } + 1)
@@ -87,11 +100,13 @@ class BlockPuzzleView(context: Context, private val onHome: () -> Unit) : View(c
         fullCols.forEach { c -> for (r in 0..9) board[r][c] = false }
         val cleared = fullRows.size + fullCols.size
         if (cleared > 0) score += cleared * 10 + max(0, cleared - 1) * 5
-        if (score > best) { best = score; prefs.edit().putInt("best", best).apply() }
+        clearedLines += cleared
+        if (score > best) { best = score; prefs.edit().putInt("best_$mode", best).apply() }
+        if (mode == "level" && clearedLines >= levelTarget()) levelComplete = true
         pieces[index] = null
         selected = -1
-        if (pieces.all { it == null }) pieces = MutableList(3) { randomPiece() }
-        if (!hasAnyMove()) gameOver = true
+        if (pieces.all { it == null } && !levelComplete) pieces = MutableList(3) { randomPiece() }
+        if (!levelComplete && !hasAnyMove()) gameOver = true
         invalidate()
     }
 
@@ -107,8 +122,9 @@ class BlockPuzzleView(context: Context, private val onHome: () -> Unit) : View(c
             val trayX = boardRect.right + 22f * d
             val trayW = w - trayX - 14f * d
             for (i in 0..2) trayRects[i] = RectF(trayX, 42f * d + i * (h - 58f * d) / 3f, trayX + trayW, 42f * d + (i + 1) * (h - 58f * d) / 3f - 8f * d)
-            homeRect = RectF(trayX, h - 42f * d, trayX + trayW * .46f, h - 8f * d)
-            restartRect = RectF(trayX + trayW * .54f, h - 42f * d, trayX + trayW, h - 8f * d)
+            homeRect.set(trayX, h - 42f * d, trayX + trayW * .46f, h - 8f * d)
+            restartRect.set(trayX + trayW * .54f, h - 42f * d, trayX + trayW, h - 8f * d)
+            continueRect.set(trayX, h - 82f * d, trayX + trayW, h - 48f * d)
         } else {
             cell = min((w - 24f * d) / 10f, (h * .56f) / 10f).coerceAtLeast(8f * d)
             val size = cell * 10f
@@ -116,8 +132,9 @@ class BlockPuzzleView(context: Context, private val onHome: () -> Unit) : View(c
             val trayTop = boardRect.bottom + 25f * d
             val trayH = max(54f * d, h - trayTop - 65f * d)
             for (i in 0..2) trayRects[i] = RectF(10f * d + i * (w - 20f * d) / 3f, trayTop, 10f * d + (i + 1) * (w - 20f * d) / 3f - 7f * d, trayTop + trayH)
-            homeRect = RectF(w * .18f, h - 43f * d, w * .47f, h - 9f * d)
-            restartRect = RectF(w * .53f, h - 43f * d, w * .82f, h - 9f * d)
+            homeRect.set(w * .18f, h - 43f * d, w * .47f, h - 9f * d)
+            restartRect.set(w * .53f, h - 43f * d, w * .82f, h - 9f * d)
+            continueRect.set(w * .2f, h - 82f * d, w * .8f, h - 48f * d)
         }
     }
 
@@ -128,7 +145,8 @@ class BlockPuzzleView(context: Context, private val onHome: () -> Unit) : View(c
         paint.textSize = min(w, h) * .065f
         canvas.drawText("方块拼图", if (w > h) w * .78f else w / 2f, if (w > h) 28f * d else 35f * d, paint)
         paint.textSize = 13f * d; paint.color = Color.GRAY
-        canvas.drawText("SCORE  $score       BEST  $best", if (w > h) w * .78f else w / 2f, if (w > h) 46f * d else 57f * d, paint)
+        val status = when (mode) { "level" -> "第$currentLevel/50关  消除 $clearedLines/${levelTarget()} 行"; "timed" -> "限时 ${remainingSeconds()}秒"; else -> "经典无尽模式" }
+        canvas.drawText("$status  SCORE $score  BEST $best", if (w > h) w * .78f else w / 2f, if (w > h) 46f * d else 57f * d, paint)
 
         paint.color = Color.rgb(25,25,25); canvas.drawRoundRect(boardRect, 7f*d, 7f*d, paint)
         for (r in 0..9) for (c in 0..9) {
@@ -160,12 +178,15 @@ class BlockPuzzleView(context: Context, private val onHome: () -> Unit) : View(c
             }
         }
         drawButton(canvas, homeRect, "返回")
-        drawButton(canvas, restartRect, "新游戏")
-        if (gameOver) {
+        drawButton(canvas, restartRect, "重开")
+        if (levelComplete) drawButton(canvas, continueRect, if (currentLevel >= 50) "完成50关" else "下一关")
+        if (mode == "timed" && !gameOver && remainingSeconds() <= 0) { timeExpired = true; gameOver = true }
+        if (mode == "timed" && !gameOver) postInvalidateDelayed(250)
+        if (gameOver || levelComplete) {
             paint.color = 0x99000000.toInt(); canvas.drawRect(0f,0f,w,h,paint)
             paint.color = Color.WHITE; paint.textSize = 25f*d; paint.textAlign=Paint.Align.CENTER
-            canvas.drawText("游戏结束",w/2f,h/2f-10f*d,paint)
-            paint.textSize=15f*d; canvas.drawText("得分  $score",w/2f,h/2f+20f*d,paint)
+            canvas.drawText(if (levelComplete) if (currentLevel >= 50) "恭喜通关50关！" else "本关完成！" else if (timeExpired) "时间到！" else "游戏结束",w/2f,h/2f-10f*d,paint)
+            paint.textSize=15f*d; canvas.drawText(if (levelComplete) "目标完成：${levelTarget()}行" else "得分  $score",w/2f,h/2f+20f*d,paint)
         }
     }
 
@@ -197,7 +218,7 @@ class BlockPuzzleView(context: Context, private val onHome: () -> Unit) : View(c
         when(event.action) {
             MotionEvent.ACTION_DOWN -> {
                 downX=event.x;downY=event.y;dragX=event.x;dragY=event.y;dragging=false
-                if (homeRect.contains(event.x,event.y)||restartRect.contains(event.x,event.y)) return true
+                if (homeRect.contains(event.x,event.y)||restartRect.contains(event.x,event.y)||continueRect.contains(event.x,event.y)) return true
                 for(i in 0..2) if(trayRects[i].contains(event.x,event.y)&&pieces[i]!=null) { selected=i;dragging=true;invalidate();return true }
                 return true
             }
@@ -208,7 +229,12 @@ class BlockPuzzleView(context: Context, private val onHome: () -> Unit) : View(c
             MotionEvent.ACTION_UP -> {
                 if(homeRect.contains(downX,downY)){onHome();return true}
                 if(restartRect.contains(downX,downY)){newGame();return true}
-                if(gameOver)return true
+                if(continueRect.contains(downX,downY) && levelComplete) {
+                    if (currentLevel < 50) { currentLevel++; prefs.edit().putInt("unlocked_level", currentLevel).apply(); newGame() } else onHome()
+                    return true
+                }
+                if(mode == "timed" && remainingSeconds() <= 0) { timeExpired = true; gameOver = true; invalidate() }
+                if(gameOver || levelComplete)return true
                 if(selected>=0&&pieces[selected]!=null) {
                     val cellPos=boardCell(event.x,event.y)
                     if(cellPos!=null) {
