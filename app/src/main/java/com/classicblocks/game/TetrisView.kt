@@ -369,7 +369,7 @@ class TetrisView(context: Context) : View(context) {
         controlDragRects[15] = RectF(statsCenter.first-w*.43f*statsScale,statsCenter.second-statSize*statsScale,
             statsCenter.first+w*.43f*statsScale,statsCenter.second+statSize*statsScale)
 
-        val boardScale = controlScale(13)
+        val boardScale = controlScale(13).coerceAtMost(1.2f)
         val boardAreaW = w * .39f * boardScale
         val boardAreaH = h * .70f * boardScale
         cell = minOf(boardAreaW / cols, boardAreaH / rows)
@@ -378,7 +378,7 @@ class TetrisView(context: Context) : View(context) {
         val boardCenter = controlCenter(13,w,h,.5f,.495f)
         val boardCenterX = boardCenter.first.coerceIn(boardWidth / 2f + w * .02f, w - boardWidth / 2f - w * .02f)
         boardLeft = boardCenterX - boardWidth / 2f
-        boardTop = (boardCenter.second-boardHeight/2f).coerceIn(h*.13f,h*.78f-boardHeight)
+        boardTop = (boardCenter.second-boardHeight/2f).coerceIn(h*.04f,maxOf(h*.04f,h*.94f-boardHeight))
         boardDragRect = RectF(boardLeft, boardTop, boardLeft + boardWidth, boardTop + boardHeight)
         controlDragRects[13] = RectF(boardDragRect)
 
@@ -514,7 +514,7 @@ class TetrisView(context: Context) : View(context) {
         canvas.drawRoundRect(lcd, unit * .018f, unit * .018f, paint)
 
         // Playfield and readout share the same monochrome LCD surface.
-        val boardScale = controlScale(13)
+        val boardScale = controlScale(13).coerceAtMost(1.2f)
         val boardCenter = controlCenter(13,w,h,.327f,.3675f)
         val boardAreaWidth = w * .445f * boardScale
         val boardAreaHeight = h * .465f * boardScale
