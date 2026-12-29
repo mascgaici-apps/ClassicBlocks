@@ -15,7 +15,7 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
  private val fg=Color.rgb(175,175,175); private val dark=Color.rgb(18,18,18)
  private var player=1; private var winner=0; private var settings=false; private var isDraw=false
  private var boardRect=RectF(); private var undo=RectF(); private var fresh=RectF(); private var menu=RectF()
- private var home=RectF(); private var restart=RectF(); private var close=RectF(); private var last:Move?=null
+ private var home=RectF(); private var restart=RectF(); private var close=RectF(); private var last:Move?=null; private var winningLine:List<Pair<Int,Int>> = emptyList()
  override fun onDraw(c:Canvas) {
   super.onDraw(c); c.drawColor(Color.BLACK)
   val w=width.toFloat();val h=height.toFloat();val u=minOf(w,h);val cover=w/h in .78f..1.22f
@@ -32,7 +32,7 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
   undo=RectF(w/2-1.5f*bw-gap,y,w/2-.5f*bw-gap,y+bh)
   fresh=RectF(w/2-.5f*bw,y,w/2+.5f*bw,y+bh)
   menu=RectF(w/2+.5f*bw+gap,y,w/2+1.5f*bw+gap,y+bh)
-  button(c,undo,"悔棋",moves.isNotEmpty()&&winner==0);button(c,fresh,"新局",true);button(c,menu,"设置",true)
+  button(c,undo,"悔棋",moves.isNotEmpty());button(c,fresh,"新局",true);button(c,menu,"设置",true)
   if(settings) drawSettings(c,w,h,u)
  }
  private fun drawBoard(c:Canvas,side:Float) {
@@ -48,6 +48,12 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
    val x=boardRect.left+inset+col*step;val y=boardRect.top+inset+r*step
    p.color=if(board[r][col]==1)Color.BLACK else Color.WHITE;p.style=Paint.Style.FILL;c.drawCircle(x,y,radius,p)
    p.color=if(board[r][col]==1)Color.LTGRAY else Color.DKGRAY;p.style=Paint.Style.STROKE;p.strokeWidth=1.2f;c.drawCircle(x,y,radius,p);p.style=Paint.Style.FILL
+  }
+  if(winningLine.size>=5){
+   val first=winningLine.first();val end=winningLine.last()
+   p.color=Color.rgb(150,150,150);p.style=Paint.Style.STROKE;p.strokeWidth=step*.13f
+   c.drawLine(boardRect.left+inset+first.second*step,boardRect.top+inset+first.first*step,boardRect.left+inset+end.second*step,boardRect.top+inset+end.first*step,p)
+   p.style=Paint.Style.FILL
   }
   last?.let{val x=boardRect.left+inset+it.c*step;val y=boardRect.top+inset+it.r*step
    p.color=if(it.player==1)Color.WHITE else Color.BLACK;p.style=Paint.Style.STROKE;p.strokeWidth=2f;c.drawRect(x-step*.13f,y-step*.13f,x+step*.13f,y+step*.13f,p);p.style=Paint.Style.FILL}
@@ -72,21 +78,28 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
  private fun place(r:Int,col:Int){
   if(winner!=0||isDraw||board[r][col]!=0)return
   val m=Move(r,col,player);board[r][col]=player;moves.add(m);last=m
-  if(wins(r,col,player))winner=player else if(moves.size==n*n)isDraw=true else player=3-player
+  winningLine=findWinningLine(r,col,player)
+  if(winningLine.size>=5)winner=player else if(moves.size==n*n)isDraw=true else player=3-player
   invalidate()
  }
- private fun wins(r:Int,col:Int,who:Int):Boolean{
+ private fun findWinningLine(r:Int,col:Int,who:Int):List<Pair<Int,Int>>{
   val dirs=arrayOf(0 to 1,1 to 0,1 to 1,1 to -1)
-  return dirs.any{(dr,dc)->var count=1
-   for(s in intArrayOf(-1,1)){var y=r+dr*s;var x=col+dc*s
-    while(y in 0 until n&&x in 0 until n&&board[y][x]==who){count++;y+=dr*s;x+=dc*s}}
-   count>=5}
+  for((dr,dc) in dirs){
+   val line=ArrayList<Pair<Int,Int>>()
+   var y=r-dr;var x=col-dc
+   while(y in 0 until n&&x in 0 until n&&board[y][x]==who){line.add(y to x);y-=dr;x-=dc}
+   line.reverse();line.add(r to col)
+   y=r+dr;x=col+dc
+   while(y in 0 until n&&x in 0 until n&&board[y][x]==who){line.add(y to x);y+=dr;x+=dc}
+   if(line.size>=5)return line
+  }
+  return emptyList()
  }
  private fun undoMove(){
-  if(moves.isEmpty()||winner!=0)return
-  val m=moves.removeAt(moves.lastIndex);board[m.r][m.c]=0;player=m.player;isDraw=false;last=moves.lastOrNull();invalidate()
+  if(moves.isEmpty())return
+  val m=moves.removeAt(moves.lastIndex);board[m.r][m.c]=0;player=m.player;winner=0;isDraw=false;winningLine=emptyList();last=moves.lastOrNull();invalidate()
  }
- private fun newGame(){for(row in board)row.fill(0);moves.clear();player=1;winner=0;isDraw=false;last=null;settings=false;invalidate()}
+ private fun newGame(){for(row in board)row.fill(0);moves.clear();player=1;winner=0;isDraw=false;last=null;winningLine=emptyList();settings=false;invalidate()}
  override fun onTouchEvent(e:MotionEvent):Boolean{
   if(e.action!=MotionEvent.ACTION_UP)return true
   if(settings){when{home.contains(e.x,e.y)->onHome();restart.contains(e.x,e.y)->newGame();close.contains(e.x,e.y)->{settings=false;invalidate()}};return true}
