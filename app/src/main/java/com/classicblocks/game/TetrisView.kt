@@ -197,7 +197,7 @@ class TetrisView(context: Context) : View(context) {
         val h = height.toFloat()
         val landscape = w > h * 1.12f
         val titleSize = (minOf(w, h) * .055f).coerceIn(15f, 34f)
-        text(canvas, "CLASSIC BLOCKS", w / 2f, h * .075f, titleSize, Paint.Align.CENTER)
+        text(canvas, "经典方块", w / 2f, h * .075f, titleSize, Paint.Align.CENTER)
 
         val boardAreaHeight = h * if (landscape) .66f else .59f
         val boardAreaWidth = w * if (landscape) .48f else .68f
@@ -221,17 +221,17 @@ class TetrisView(context: Context) : View(context) {
 
         val sideX = boardLeft + boardWidth + w * .035f
         val sideSize = (minOf(w, h) * .032f).coerceIn(10f, 20f)
-        text(canvas, "NEXT", sideX, boardTop + sideSize, sideSize)
+        text(canvas, "下一个", sideX, boardTop + sideSize, sideSize)
         shapes[nextType].forEach {
             drawMini(canvas, sideX + it[0] * cell * .20f,
                 boardTop + sideSize * 1.7f + it[1] * cell * .20f, cell * .17f)
         }
         val statsY = boardTop + cell * 3.0f
-        text(canvas, "SCORE", sideX, statsY, sideSize)
+        text(canvas, "分数", sideX, statsY, sideSize)
         text(canvas, score.toString(), sideX, statsY + sideSize * 1.35f, sideSize * 1.15f)
-        text(canvas, "BEST", sideX, statsY + sideSize * 2.8f, sideSize)
+        text(canvas, "最高分", sideX, statsY + sideSize * 2.8f, sideSize)
         text(canvas, high.toString(), sideX, statsY + sideSize * 4.15f, sideSize * 1.15f)
-        text(canvas, "LINES", sideX, statsY + sideSize * 5.6f, sideSize)
+        text(canvas, "消行", sideX, statsY + sideSize * 5.6f, sideSize)
         text(canvas, lines.toString(), sideX, statsY + sideSize * 6.95f, sideSize * 1.15f)
 
         controlTop = maxOf(boardTop + boardHeight + h * .025f, h * .72f)
