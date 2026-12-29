@@ -371,7 +371,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
             } else {
                 val old = board[selectedR][selectedC]
                 val owner = old?.side
-                val inOwnerZone = owner != null && if (owner == 0) r in 0..4 else r in 7..11
+                val inOwnerZone = owner != null && if (owner == 0) r in 0..5 else r in 6..11
                 if (owner != null && (!vsAi || owner == 1) && inOwnerZone && (p == null || p.side == owner)) {
                     board[selectedR][selectedC] = p
                     board[r][c] = old
