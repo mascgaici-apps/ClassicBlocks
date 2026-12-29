@@ -511,33 +511,58 @@ class TetrisView(context: Context) : View(context) {
         canvas.drawRoundRect(lcd, unit * .018f, unit * .018f, paint)
 
         // Playfield and readout share the same monochrome LCD surface.
-        val boardAreaWidth = w * .445f
-        val boardAreaHeight = h * .465f
+        val boardScale = controlScale(13)
+        val boardCenter = controlCenter(13,w,h,.327f,.3675f)
+        val boardAreaWidth = w * .445f * boardScale
+        val boardAreaHeight = h * .465f * boardScale
         cell = minOf(boardAreaWidth / cols, boardAreaHeight / rows)
         boardWidth = cell * cols
         boardHeight = cell * rows
-        boardLeft = w * .105f
-        boardTop = h * .135f
+        boardLeft = boardCenter.first-boardWidth/2f
+        boardTop = boardCenter.second-boardHeight/2f
         drawBoard(canvas)
+        boardDragRect = RectF(boardLeft,boardTop,boardLeft+boardWidth,boardTop+boardHeight)
+        controlDragRects[13] = RectF(boardDragRect)
 
-        val sideX = boardLeft + boardWidth + w * .055f
         val sideSize = (unit * .033f).coerceIn(10f, 17f)
-        lcdText(canvas, "NEXT", sideX, h * .165f, sideSize)
-        val miniCell = cell * .68f
+        val previewCenter = controlCenter(14,w,h,.69f,.23f)
+        val previewScale = controlScale(14)
+        val previewW = w*.19f*previewScale
+        val previewH = h*.18f*previewScale
+        val previewRect = RectF(previewCenter.first-previewW/2f,previewCenter.second-previewH/2f,
+            previewCenter.first+previewW/2f,previewCenter.second+previewH/2f)
+        paint.color=Color.rgb(18,18,18); paint.style=Paint.Style.FILL
+        canvas.drawRoundRect(previewRect,unit*.012f,unit*.012f,paint)
+        paint.color=gray; paint.style=Paint.Style.STROKE; paint.strokeWidth=1.2f
+        canvas.drawRoundRect(previewRect,unit*.012f,unit*.012f,paint); paint.style=Paint.Style.FILL
+        lcdText(canvas,"NEXT",previewRect.left+sideSize*.35f,previewRect.top+sideSize*1.15f,sideSize*previewScale)
+        val miniCell = cell * .68f * previewScale
         val minX = shapes[nextType].minOf { it[0] }
         val minY = shapes[nextType].minOf { it[1] }
+        val maxX = shapes[nextType].maxOf { it[0] }
         shapes[nextType].forEach {
-            drawMini(canvas, sideX + (it[0] - minX) * miniCell,
-                h * .185f + (it[1] - minY) * miniCell, miniCell * .86f)
+            drawMini(canvas, previewCenter.first-(maxX-minX+1)*miniCell/2f+(it[0]-minX)*miniCell,
+                previewCenter.second+(it[1]-minY)*miniCell,miniCell*.86f)
         }
-        val statsY = h * .335f
-        lcdText(canvas, "SCORE", sideX, statsY, sideSize * .9f)
-        lcdText(canvas, score.toString(), sideX, statsY + sideSize * 1.35f, sideSize * 1.15f)
-        lcdText(canvas, "HI-SCORE", sideX, statsY + sideSize * 2.9f, sideSize * .82f)
-        lcdText(canvas, high.toString(), sideX, statsY + sideSize * 4.2f, sideSize * 1.05f)
-        lcdText(canvas, "LINES", sideX, statsY + sideSize * 5.7f, sideSize * .9f)
-        lcdText(canvas, lines.toString(), sideX, statsY + sideSize * 7.0f, sideSize * 1.05f)
-        lcdText(canvas, "SPEED  $speed", sideX, h * .595f, sideSize * .85f)
+        controlDragRects[14]=RectF(previewRect)
+
+        val statsCenter=controlCenter(15,w,h,.69f,.46f)
+        val statsScale=controlScale(15)
+        val statsRect=RectF(statsCenter.first-w*.105f*statsScale,statsCenter.second-h*.13f*statsScale,
+            statsCenter.first+w*.105f*statsScale,statsCenter.second+h*.13f*statsScale)
+        canvas.save()
+        canvas.translate(statsCenter.first,statsCenter.second)
+        canvas.scale(statsScale,statsScale)
+        val statsY=-h*.105f
+        lcdText(canvas,"SCORE",0f,statsY,sideSize*.9f)
+        lcdText(canvas,score.toString(),0f,statsY+sideSize*1.35f,sideSize*1.15f)
+        lcdText(canvas,"HI-SCORE",0f,statsY+sideSize*2.9f,sideSize*.82f)
+        lcdText(canvas,high.toString(),0f,statsY+sideSize*4.2f,sideSize*1.05f)
+        lcdText(canvas,"LINES",0f,statsY+sideSize*5.7f,sideSize*.9f)
+        lcdText(canvas,lines.toString(),0f,statsY+sideSize*7.0f,sideSize*1.05f)
+        lcdText(canvas,"SPEED  $speed",0f,h*.13f,sideSize*.85f)
+        canvas.restore()
+        controlDragRects[15]=statsRect
 
         // Large, separated physical controls: cross-shaped D-pad + two round keys.
         val key = (w * .17f).coerceIn(70f, 205f) * controlScale(0)
