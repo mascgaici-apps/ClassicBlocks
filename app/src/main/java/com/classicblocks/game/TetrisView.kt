@@ -314,8 +314,8 @@ class TetrisView(context: Context) : View(context) {
         val w = width.toFloat().coerceAtLeast(1f)
         val h = height.toFloat().coerceAtLeast(1f)
         val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
-        prefs.edit().putFloat("control_x_$index",(x/w).coerceIn(.08f,.92f))
-            .putFloat("control_y_$index",(y/h).coerceIn(.66f,.94f)).apply()
+        prefs.edit().putFloat("control_x_$index",(x/w).coerceIn(.05f,.95f))
+            .putFloat("control_y_$index",(y/h).coerceIn(.06f,.94f)).apply()
     }
 
     private fun setSpeedFromTouch(x: Float) {
@@ -747,7 +747,9 @@ class TetrisView(context: Context) : View(context) {
                         }
                         sideToggleRect.contains(event.x,event.y) -> {
                             controlsOnLeft=!controlsOnLeft
-                            context.getSharedPreferences("game",Context.MODE_PRIVATE).edit().putBoolean("controls_left",controlsOnLeft).apply()
+                            val editor=context.getSharedPreferences("game",Context.MODE_PRIVATE).edit().putBoolean("controls_left",controlsOnLeft)
+                            for(i in 5..12){ editor.remove("control_x_$i"); editor.remove("control_y_$i") }
+                            editor.apply()
                             invalidate()
                         }
                         layoutModeRect.contains(event.x,event.y) -> {
@@ -769,7 +771,9 @@ class TetrisView(context: Context) : View(context) {
                         customControlEdit=false
                         invalidate()
                     } else {
-                        draggingControl=controlDragRects.indexOfFirst { it.contains(event.x,event.y) }
+                        val coverMode=(width.toFloat()/height.coerceAtLeast(1)) in .78f..1.22f
+                        draggingControl=if(coverMode) (5..12).firstOrNull { controlDragRects[it].contains(event.x,event.y) } ?: -1
+                            else (0..4).firstOrNull { controlDragRects[it].contains(event.x,event.y) } ?: -1
                         if(draggingControl>=0){
                             dragOffsetX=event.x-controlCentersX[draggingControl]
                             dragOffsetY=event.y-controlCentersY[draggingControl]
