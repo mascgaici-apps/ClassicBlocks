@@ -430,7 +430,9 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
                 val nr=cr+stepR; val nc=cc+stepC
                 if (!isRailEdge(cr,cc,nr,nc)) return false
                 cr=nr; cc=nc
-                if ((cr != r || cc != c) && board[cr][cc] != null) return false
+                if (cr != r || cc != c) {
+                    if (board[cr][cc] != null || isHeadquarters(cr,cc)) return false
+                }
             }
             return true
         }
@@ -443,7 +445,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
                 val nr=cr+dr; val nc=cc+dc
                 if(nr !in 0..11 || nc !in 0..4 || !isRailEdge(cr,cc,nr,nc) || (nr to nc) in seen) continue
                 if(nr != r || nc != c) {
-                    if(board[nr][nc] != null) continue
+                    if(board[nr][nc] != null || isHeadquarters(nr,nc)) continue
                 }
                 if(nr == r && nc == c) return true
                 seen.add(nr to nc); queue.add(nr to nc)
