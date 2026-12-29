@@ -18,12 +18,11 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
  private val fg=Color.rgb(190,190,190); private val dark=Color.rgb(18,18,18)
  private var player=1; private var winner=0; private var settings=false; private var isDraw=false
- private var mode=0 // 0 local, 1 AI, 2 free placement
+ private var mode=1 // 0 local two-player, 1 human vs computer (default)
  private var difficulty=1 // 0 easy, 1 normal, 2 hard
- private var freeColor=1
  private var boardRect=RectF(); private var undo=RectF(); private var fresh=RectF(); private var menu=RectF()
  private var home=RectF(); private var restart=RectF(); private var close=RectF()
- private var modeRect=RectF(); private var difficultyRect=RectF(); private var colorRect=RectF(); private var turnRect=RectF()
+ private var modeRect=RectF(); private var difficultyRect=RectF()
  private var last:Move?=null; private var winningLine:List<Pair<Int,Int>> = emptyList()
 
  override fun onDraw(c:Canvas) {
@@ -38,14 +37,12 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
   p.color=fg;p.textSize=(u*.033f).coerceIn(12f,18f)
   val status=when {
    winner==1->"黑棋胜利";winner==2->"白棋胜利";isDraw->"平局"
-   mode==2->"自由落子 · 当前："+if(freeColor==1)"黑棋" else "白棋"
    mode==1->if(player==1)"轮到你（黑棋）" else "电脑思考中（白棋）"
    else->if(player==1)"黑棋回合" else "白棋回合"
   }
-  turnRect=RectF(w*.12f,statusY-u*.035f,w*.88f,statusY+u*.012f)
   c.drawText(status,w/2,statusY,p)
   p.color=Color.GRAY;p.textSize=(u*.024f).coerceIn(10f,14f)
-  c.drawText("已落子 "+moves.size+" 手  ·  "+when(mode){0->"双人";1->"人机 "+listOf("简单","普通","困难")[difficulty];else->"自由"},w/2,statusY+u*.035f,p)
+  c.drawText("已落子 "+moves.size+" 手  ·  "+if(mode==1)"人机 "+listOf("简单","普通","困难")[difficulty] else "双人对弈",w/2,statusY+u*.035f,p)
   val y=if(cover)h*.83f else minOf(h*.88f,boardRect.bottom+u*.13f)
   val bw=w*.25f;val bh=(u*.105f).coerceIn(36f,54f);val gap=w*.035f
   undo=RectF(w/2-1.5f*bw-gap,y,w/2-.5f*bw-gap,y+bh)
@@ -112,33 +109,33 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
   p.color=fg;p.style=Paint.Style.STROKE;p.strokeWidth=2f;c.drawRoundRect(panel,14f,14f,p);p.style=Paint.Style.FILL
   p.textAlign=Paint.Align.CENTER;p.textSize=(u*.05f).coerceIn(18f,26f);c.drawText("五子棋设置",w/2,panel.top+panel.height()*.13f,p)
   p.textSize=(u*.029f).coerceIn(12f,16f);c.drawText("对弈模式",w/2,panel.top+panel.height()*.25f,p)
-  val rowY=panel.top+panel.height()*.29f;val bw=panel.width()*.27f;val bh=panel.height()*.105f;val gap=panel.width()*.025f
-  val start=w/2-(bw*1.5f+gap)
-  val labels=listOf("双人对弈","人机对战","自由落子")
-  for(i in 0..2){val rr=RectF(start+i*(bw+gap),rowY,start+i*(bw+gap)+bw,rowY+bh);button(c,rr,labels[i],true);if(mode==i){p.color=Color.WHITE;p.style=Paint.Style.STROKE;p.strokeWidth=3f;c.drawRoundRect(rr,9f,9f,p);p.style=Paint.Style.FILL}}
-  modeRect=RectF(start,rowY,start+3*bw+2*gap,rowY+bh)
+  val rowY=panel.top+panel.height()*.29f;val bw=panel.width()*.39f;val bh=panel.height()*.105f;val gap=panel.width()*.06f
+  val start=w/2-(bw+gap/2)
+  val labels=listOf("人机对战","双人对弈")
+  for(i in 0..1){val rr=RectF(start+i*(bw+gap),rowY,start+i*(bw+gap)+bw,rowY+bh);button(c,rr,labels[i],true);if(mode==1-i){p.color=Color.WHITE;p.style=Paint.Style.STROKE;p.strokeWidth=3f;c.drawRoundRect(rr,9f,9f,p);p.style=Paint.Style.FILL}}
+  modeRect=RectF(start,rowY,start+2*bw+gap,rowY+bh)
   val diffY=panel.top+panel.height()*.51f
   p.textSize=(u*.028f).coerceIn(11f,15f);c.drawText("电脑难度",w/2,diffY,p)
-  val dw=panel.width()*.22f;val dy=diffY+u*.025f;val dh=bh
-  val ds=w/2-(1.5f*dw+gap)
-  for(i in 0..2){val rr=RectF(ds+i*(dw+gap),dy,ds+i*(dw+gap)+dw,dy+dh);button(c,rr,listOf("简单","普通","困难")[i],mode==1);if(difficulty==i&&mode==1){p.color=Color.WHITE;p.style=Paint.Style.STROKE;p.strokeWidth=3f;c.drawRoundRect(rr,9f,9f,p);p.style=Paint.Style.FILL}}
-  difficultyRect=RectF(ds,dy,ds+3*dw+2*gap,dy+dh)
+  val dw=panel.width()*.22f;val dy=diffY+u*.025f;val dh=bh;val dg=panel.width()*.025f
+  val ds=w/2-(1.5f*dw+dg)
+  for(i in 0..2){val rr=RectF(ds+i*(dw+dg),dy,ds+i*(dw+dg)+dw,dy+dh);button(c,rr,listOf("简单","普通","困难")[i],mode==1);if(difficulty==i&&mode==1){p.color=Color.WHITE;p.style=Paint.Style.STROKE;p.strokeWidth=3f;c.drawRoundRect(rr,9f,9f,p);p.style=Paint.Style.FILL}}
+  difficultyRect=RectF(ds,dy,ds+3*dw+2*dg,dy+dh)
   val infoY=panel.top+panel.height()*.78f
   p.textSize=(u*.024f).coerceIn(10f,13f)
-  c.drawText(when(mode){0->"黑棋先手，双方轮流落子";1->"你执黑棋，电脑执白棋";else->"点击棋盘上方状态栏切换黑棋 / 白棋"},w/2,infoY,p)
+  c.drawText(if(mode==1)"你执黑棋先手，电脑执白棋" else "黑棋先手，双方轮流落子",w/2,infoY,p)
   val by=panel.top+panel.height()*.84f;val cbw=panel.width()*.34f
   home=RectF(w/2-cbw-6f,by,w/2-6f,by+bh);restart=RectF(w/2+6f,by,w/2+cbw+6f,by+bh)
   close=RectF(w*.75f,panel.top+5f,w*.89f,panel.top+panel.height()*.12f)
   button(c,home,"返回选游戏",true);button(c,restart,"重新开始",true);button(c,close,"关闭",true)
  }
 
- private fun place(r:Int,col:Int,who:Int=if(mode==2)freeColor else player){
+ private fun place(r:Int,col:Int,who:Int=player){
   if(winner!=0||isDraw||board[r][col]!=0)return
   val m=Move(r,col,who);board[r][col]=who;moves.add(m);last=m
   winningLine=findWinningLine(r,col,who)
   if(winningLine.size>=5)winner=who
   else if(moves.size==n*n)isDraw=true
-  else if(mode!=2)player=3-who
+  else player=3-who
   invalidate()
   if(mode==1&&winner==0&&!isDraw&&who==1){postDelayed({if(mode==1&&winner==0&&!isDraw)computerMove()},220)}
  }
@@ -197,11 +194,11 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
   if(moves.isEmpty())return
   val count=if(mode==1&&moves.last().player==2&&moves.size>=2)2 else 1
   repeat(minOf(count,moves.size)){val m=moves.removeAt(moves.lastIndex);board[m.r][m.c]=0}
-  player=1;freeColor=1;winner=0;isDraw=false;winningLine=emptyList();last=moves.lastOrNull()
+  player=1;winner=0;isDraw=false;winningLine=emptyList();last=moves.lastOrNull()
   if(mode==0&&last!=null)player=3-last!!.player
   invalidate()
  }
- private fun newGame(){for(row in board)row.fill(0);moves.clear();player=1;freeColor=1;winner=0;isDraw=false;last=null;winningLine=emptyList();settings=false;invalidate()}
+ private fun newGame(){for(row in board)row.fill(0);moves.clear();player=1;winner=0;isDraw=false;last=null;winningLine=emptyList();settings=false;invalidate()}
 
  override fun onTouchEvent(e:MotionEvent):Boolean{
   if(e.action!=MotionEvent.ACTION_UP)return true
@@ -212,13 +209,14 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
     restart.contains(e.x,e.y)->newGame()
     else->{
      val panelTop=height*.22f;val panelH=height*.56f
-     val rowY=panelTop+panelH*.29f;val bw=width*.86f*.27f;val gap=width*.86f*.025f;val start=width/2f-(bw*1.5f+gap)
-     if(e.y in rowY..(rowY+panelH*.105f)&&e.x in start..(start+3*bw+2*gap)){
-      val idx=((e.x-start)/(bw+gap)).toInt().coerceIn(0,2);mode=idx;newGame()
+     val rowY=panelTop+panelH*.29f;val bw=width*.86f*.39f;val gap=width*.86f*.06f;val start=width/2f-(bw+gap/2f)
+     if(e.y in rowY..(rowY+panelH*.105f)&&e.x in start..(start+2*bw+gap)){
+      val idx=if(e.x<start+bw+gap/2f)0 else 1
+      mode=if(idx==0)1 else 0;newGame()
      }else{
-      val diffY=panelTop+panelH*.51f;val dw=width*.86f*.22f;val ds=width/2f-(1.5f*dw+gap);val dy=diffY+minOf(width,height)*.025f
-      if(mode==1&&e.y in dy..(dy+panelH*.105f)&&e.x in ds..(ds+3*dw+2*gap)){
-       difficulty=((e.x-ds)/(dw+gap)).toInt().coerceIn(0,2);invalidate()
+      val diffY=panelTop+panelH*.51f;val dw=width*.86f*.22f;val dg=width*.86f*.025f;val ds=width/2f-(1.5f*dw+dg);val dy=diffY+minOf(width,height)*.025f
+      if(mode==1&&e.y in dy..(dy+panelH*.105f)&&e.x in ds..(ds+3*dw+2*dg)){
+       difficulty=((e.x-ds)/(dw+dg)).toInt().coerceIn(0,2);invalidate()
       }
      }
     }
@@ -228,7 +226,6 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
    undo.contains(e.x,e.y)->undoMove()
    fresh.contains(e.x,e.y)->newGame()
    menu.contains(e.x,e.y)->{settings=true;invalidate()}
-   turnRect.contains(e.x,e.y)&&mode==2->{freeColor=3-freeColor;invalidate()}
    boardRect.contains(e.x,e.y)->{
     if(mode==1&&player==2)return true
     val step=boardRect.width()/(n-1)
