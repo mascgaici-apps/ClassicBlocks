@@ -53,6 +53,7 @@ class TetrisView(context: Context) : View(context) {
     private var controlHeight = 0f
     private var pauseRect = RectF()
     private var restartRect = RectF()
+    private var selectRect = RectF()
     private var downRect = RectF()
     private var leftRect = RectF()
     private var rotateRect = RectF()
@@ -309,32 +310,32 @@ class TetrisView(context: Context) : View(context) {
     }
 
     // Tall inner screens use a compact monochrome handheld-console layout.
+    // Tall inner display: dedicated retro handheld front panel.
     private fun drawHandheldLayout(canvas: Canvas, w: Float, h: Float) {
         val unit = minOf(w, h)
         val titleSize = (unit * .052f).coerceIn(16f, 29f)
-
-        // Console shell and inset LCD bezel.
         val shell = RectF(w * .025f, h * .018f, w * .975f, h * .985f)
-        paint.color = Color.rgb(28, 28, 28)
+
+        paint.color = black
         paint.style = Paint.Style.FILL
         canvas.drawRoundRect(shell, unit * .055f, unit * .055f, paint)
         paint.color = gray
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = (unit * .006f).coerceIn(1.2f, 2.4f)
         canvas.drawRoundRect(shell, unit * .055f, unit * .055f, paint)
-
         text(canvas, "CLASSIC BLOCKS", w / 2f, h * .072f, titleSize * .72f, Paint.Align.CENTER)
 
+        // Light-gray reflective LCD with a black inset bezel.
         val lcd = RectF(w * .075f, h * .105f, w * .925f, h * .645f)
-        paint.color = Color.rgb(8, 8, 8)
+        paint.color = gray
         paint.style = Paint.Style.FILL
         canvas.drawRoundRect(lcd, unit * .018f, unit * .018f, paint)
-        paint.color = gray
+        paint.color = black
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = (unit * .004f).coerceIn(1f, 1.8f)
+        paint.strokeWidth = (unit * .008f).coerceIn(1.5f, 3f)
         canvas.drawRoundRect(lcd, unit * .018f, unit * .018f, paint)
 
-        // Smaller playfield on the left; compact LCD readout on the right.
+        // Playfield and readout share the same monochrome LCD surface.
         val boardAreaWidth = w * .445f
         val boardAreaHeight = h * .465f
         cell = minOf(boardAreaWidth / cols, boardAreaHeight / rows)
@@ -346,7 +347,7 @@ class TetrisView(context: Context) : View(context) {
 
         val sideX = boardLeft + boardWidth + w * .055f
         val sideSize = (unit * .033f).coerceIn(10f, 17f)
-        text(canvas, "NEXT", sideX, h * .165f, sideSize)
+        lcdText(canvas, "NEXT", sideX, h * .165f, sideSize)
         val miniCell = cell * .19f
         val minX = shapes[nextType].minOf { it[0] }
         val minY = shapes[nextType].minOf { it[1] }
@@ -355,72 +356,155 @@ class TetrisView(context: Context) : View(context) {
                 h * .19f + (it[1] - minY) * miniCell, miniCell * .82f)
         }
         val statsY = h * .335f
-        text(canvas, "SCORE", sideX, statsY, sideSize * .9f)
-        text(canvas, score.toString(), sideX, statsY + sideSize * 1.35f, sideSize * 1.15f)
-        text(canvas, "HI-SCORE", sideX, statsY + sideSize * 2.9f, sideSize * .82f)
-        text(canvas, high.toString(), sideX, statsY + sideSize * 4.2f, sideSize * 1.05f)
-        text(canvas, "LINES", sideX, statsY + sideSize * 5.7f, sideSize * .9f)
-        text(canvas, lines.toString(), sideX, statsY + sideSize * 7.0f, sideSize * 1.05f)
-        text(canvas, "SPEED  $speed", sideX, h * .595f, sideSize * .85f)
+        lcdText(canvas, "SCORE", sideX, statsY, sideSize * .9f)
+        lcdText(canvas, score.toString(), sideX, statsY + sideSize * 1.35f, sideSize * 1.15f)
+        lcdText(canvas, "HI-SCORE", sideX, statsY + sideSize * 2.9f, sideSize * .82f)
+        lcdText(canvas, high.toString(), sideX, statsY + sideSize * 4.2f, sideSize * 1.05f)
+        lcdText(canvas, "LINES", sideX, statsY + sideSize * 5.7f, sideSize * .9f)
+        lcdText(canvas, lines.toString(), sideX, statsY + sideSize * 7.0f, sideSize * 1.05f)
+        lcdText(canvas, "SPEED  $speed", sideX, h * .595f, sideSize * .85f)
 
-        // Physical-style D-pad on the left and A/B/START keys on the right.
-        // Touch targets are sized from the actual view width (Canvas coordinates are px).
-        // The previous 66px hard cap made keys tiny on high-resolution inner displays.
-        val keySize = (w * .158f).coerceIn(64f, 190f)
-        val dCenterX = w * .275f
-        val dCenterY = h * .775f
-        upRect = RectF(dCenterX - keySize * .42f, dCenterY - keySize * 1.22f,
-            dCenterX + keySize * .42f, dCenterY - keySize * .38f)
-        leftRect = RectF(dCenterX - keySize * 1.22f, dCenterY - keySize * .42f,
-            dCenterX - keySize * .38f, dCenterY + keySize * .42f)
-        rightRect = RectF(dCenterX + keySize * .38f, dCenterY - keySize * .42f,
-            dCenterX + keySize * 1.22f, dCenterY + keySize * .42f)
-        downRect = RectF(dCenterX - keySize * .42f, dCenterY + keySize * .38f,
-            dCenterX + keySize * .42f, dCenterY + keySize * 1.22f)
+        // Large, separated physical controls: cross-shaped D-pad + two round keys.
+        val key = (w * .17f).coerceIn(70f, 205f)
+        val dX = w * .275f
+        val dY = h * .785f
+        val arm = key * .78f
+        val stem = key * .72f
+        upRect = RectF(dX - stem / 2f, dY - arm * 1.55f, dX + stem / 2f, dY - stem * .40f)
+        downRect = RectF(dX - stem / 2f, dY + stem * .40f, dX + stem / 2f, dY + arm * 1.55f)
+        leftRect = RectF(dX - arm * 1.55f, dY - stem / 2f, dX - stem * .40f, dY + stem / 2f)
+        rightRect = RectF(dX + stem * .40f, dY - stem / 2f, dX + arm * 1.55f, dY + stem / 2f)
+        drawDpad(canvas, dX, dY, key)
 
-        val actionX = w * .745f
-        val actionY = h * .775f
-        val actionSize = keySize * .96f
-        rotateRect = RectF(actionX - actionSize * 1.08f, actionY - actionSize * .35f,
-            actionX - actionSize * .08f, actionY + actionSize * .65f)
-        pauseRect = RectF(actionX + actionSize * .08f, actionY - actionSize * .35f,
-            actionX + actionSize * 1.08f, actionY + actionSize * .65f)
-        restartRect = RectF(w * .35f, h * .885f, w * .65f, h * .945f)
+        val actionY = h * .785f
+        val actionR = (key * .56f).coerceIn(42f, 92f)
+        val aX = w * .715f
+        val bX = w * .855f
+        rotateRect = RectF(aX - actionR, actionY - actionR, aX + actionR, actionY + actionR)
+        pauseRect = RectF(bX - actionR, actionY - actionR, bX + actionR, actionY + actionR)
+        drawRoundKey(canvas, rotateRect, "A", actionR)
+        drawRoundKey(canvas, pauseRect, "B", actionR)
+        text(canvas, "旋转", rotateRect.centerX(), rotateRect.bottom + key * .38f,
+            key * .19f, Paint.Align.CENTER)
+        text(canvas, "快速落下", pauseRect.centerX(), pauseRect.bottom + key * .38f,
+            key * .19f, Paint.Align.CENTER)
 
-        val arrowSize = keySize * .34f
-        button(canvas, upRect, "▲", arrowSize)
-        button(canvas, leftRect, "◀", arrowSize)
-        button(canvas, rightRect, "▶", arrowSize)
-        button(canvas, downRect, "▼", arrowSize)
-        button(canvas, rotateRect, "A", arrowSize * 1.05f)
-        button(canvas, pauseRect, "B", arrowSize * 1.05f)
-        text(canvas, "A 旋转", rotateRect.centerX(), rotateRect.bottom + arrowSize * .95f,
-            arrowSize * .62f, Paint.Align.CENTER)
-        text(canvas, "B 快速落下", pauseRect.centerX(), pauseRect.bottom + arrowSize * .95f,
-            arrowSize * .62f, Paint.Align.CENTER)
-        button(canvas, restartRect, if (gameOver) "START / 重开" else "START / 暂停", arrowSize * .62f)
+        // SELECT and START are separate small hardware buttons, never combined.
+        val smallW = key * .82f
+        val smallH = key * .34f
+        selectRect = RectF(w * .37f - smallW / 2f, h * .895f - smallH / 2f,
+            w * .37f + smallW / 2f, h * .895f + smallH / 2f)
+        restartRect = RectF(w * .63f - smallW / 2f, h * .895f - smallH / 2f,
+            w * .63f + smallW / 2f, h * .895f + smallH / 2f)
+        drawSmallKey(canvas, selectRect, "SELECT")
+        drawSmallKey(canvas, restartRect, "START")
 
-        // Speed remains a player setting, shown as a small hardware-style dial.
-        speedRect = RectF(w * .20f, h * .955f, w * .80f, h * .972f)
-        drawSpeedSlider(canvas, speedRect, arrowSize * .7f)
+        // Speed is a tactile-style slider at the bottom edge.
+        lcdText(canvas, "速度", w * .16f, h * .963f, key * .20f)
+        speedRect = RectF(w * .27f, h * .953f, w * .78f, h * .972f)
+        drawSpeedSlider(canvas, speedRect, key * .20f)
+        lcdText(canvas, "$speed", w * .86f, h * .963f, key * .20f)
 
         if (!running || lifecyclePaused || gameOver) {
-            paint.color = Color.rgb(35, 35, 35)
+            paint.color = gray
             paint.style = Paint.Style.FILL
             val overlay = RectF(boardLeft + 3, boardTop + boardHeight * .40f,
                 boardLeft + boardWidth - 3, boardTop + boardHeight * .60f)
-            canvas.drawRoundRect(overlay, 6f, 6f, paint)
-            text(canvas, if (gameOver) "游戏结束" else "已暂停",
+            canvas.drawRect(overlay, paint)
+            paint.color = black
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f
+            canvas.drawRect(overlay, paint)
+            lcdText(canvas, if (gameOver) "GAME OVER" else "PAUSED",
                 overlay.centerX(), overlay.centerY(), titleSize * .72f, Paint.Align.CENTER)
         }
     }
 
-    private fun drawBoard(canvas: Canvas) {
+    private fun lcdText(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
+                        align: Paint.Align = Paint.Align.LEFT) {
+        paint.color = black
+        paint.style = Paint.Style.FILL
+        paint.textAlign = align
+        paint.textSize = size
+        paint.typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+        canvas.drawText(value, x, y, paint)
+    }
+
+    private fun drawDpad(canvas: Canvas, cx: Float, cy: Float, key: Float) {
+        val stem = key * .72f
+        val arm = key * .78f
+        val r = key * .10f
+        paint.color = black
+        paint.style = Paint.Style.FILL
+        canvas.drawRoundRect(RectF(cx - stem / 2f, cy - arm * 1.55f, cx + stem / 2f, cy + arm * 1.55f), r, r, paint)
+        canvas.drawRoundRect(RectF(cx - arm * 1.55f, cy - stem / 2f, cx + arm * 1.55f, cy + stem / 2f), r, r, paint)
         paint.color = gray
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.5f
+        paint.strokeWidth = key * .035f
+        canvas.drawRoundRect(RectF(cx - stem / 2f + 3, cy - arm * 1.55f + 3, cx + stem / 2f - 3, cy + arm * 1.55f - 3), r, r, paint)
+        canvas.drawRoundRect(RectF(cx - arm * 1.55f + 3, cy - stem / 2f + 3, cx + arm * 1.55f - 3, cy + stem / 2f - 3), r, r, paint)
+        lcdGlyph(canvas, "▲", cx, cy - arm * .88f, key * .27f)
+        lcdGlyph(canvas, "▼", cx, cy + arm * 1.20f, key * .27f)
+        lcdGlyph(canvas, "◀", cx - arm * 1.20f, cy + key * .10f, key * .27f)
+        lcdGlyph(canvas, "▶", cx + arm * 1.20f, cy + key * .10f, key * .27f)
+    }
+
+    private fun lcdGlyph(canvas: Canvas, glyph: String, x: Float, y: Float, size: Float) {
+        paint.color = gray
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = size
+        paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        canvas.drawText(glyph, x, y, paint)
+    }
+
+    private fun drawRoundKey(canvas: Canvas, rect: RectF, label: String, radius: Float) {
+        paint.color = black
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(rect.centerX(), rect.centerY(), radius, paint)
+        paint.color = gray
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 3f
+        canvas.drawCircle(rect.centerX(), rect.centerY(), radius * .88f, paint)
+        paint.color = gray
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(rect.centerX(), rect.centerY(), radius * .76f, paint)
+        paint.color = black
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        canvas.drawCircle(rect.centerX(), rect.centerY(), radius * .76f, paint)
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = radius * .82f
+        paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        canvas.drawText(label, rect.centerX(), rect.centerY() + radius * .28f, paint)
+    }
+
+    private fun drawSmallKey(canvas: Canvas, rect: RectF, label: String) {
+        paint.color = black
+        paint.style = Paint.Style.FILL
+        canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, paint)
+        paint.color = gray
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, paint)
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = rect.height() * .38f
+        paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        canvas.drawText(label, rect.centerX(), rect.centerY() + rect.height() * .13f, paint)
+    }
+
+    private fun drawBoard(canvas: Canvas) {
+        // LCD pixels: light-gray screen, crisp black grid and dark pixel blocks.
+        paint.color = gray
+        paint.style = Paint.Style.FILL
         canvas.drawRect(boardLeft, boardTop, boardLeft + boardWidth, boardTop + boardHeight, paint)
-        paint.strokeWidth = .55f
+        paint.color = black
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.25f
+        canvas.drawRect(boardLeft, boardTop, boardLeft + boardWidth, boardTop + boardHeight, paint)
+        paint.strokeWidth = .65f
         for (c in 1 until cols) canvas.drawLine(boardLeft + c * cell, boardTop, boardLeft + c * cell, boardTop + boardHeight, paint)
         for (r in 1 until rows) canvas.drawLine(boardLeft, boardTop + r * cell, boardLeft + boardWidth, boardTop + r * cell, paint)
         paint.style = Paint.Style.FILL
@@ -443,15 +527,27 @@ class TetrisView(context: Context) : View(context) {
         if (y < 0) return
         val l = boardLeft + x * cell
         val t = boardTop + y * cell
-        paint.color = gray
+        val inset = maxOf(1f, cell * .07f)
+        paint.color = black
         paint.style = Paint.Style.FILL
-        canvas.drawRect(l + 1, t + 1, l + cell - 1, t + cell - 1, paint)
+        canvas.drawRect(l + inset, t + inset, l + cell - inset, t + cell - inset, paint)
+        // Tiny gray highlight gives each LCD pixel a crisp, old-console look.
+        paint.color = gray
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = maxOf(.7f, cell * .045f)
+        canvas.drawLine(l + inset * 1.5f, t + inset * 1.5f, l + cell - inset * 1.5f, t + inset * 1.5f, paint)
+        canvas.drawLine(l + inset * 1.5f, t + inset * 1.5f, l + inset * 1.5f, t + cell - inset * 1.5f, paint)
+        paint.style = Paint.Style.FILL
     }
 
     private fun drawMini(canvas: Canvas, x: Float, y: Float, size: Float) {
-        paint.color = gray
+        paint.color = black
         paint.style = Paint.Style.FILL
         canvas.drawRect(x, y, x + size, y + size, paint)
+        paint.color = gray
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = maxOf(.7f, size * .06f)
+        canvas.drawRect(x + 1, y + 1, x + size - 1, y + size - 1, paint)
     }
 
     private fun hit(rect: RectF, x: Float, y: Float): Boolean {
