@@ -68,9 +68,9 @@ class TetrisView(context: Context) : View(context) {
     private var sideToggleRect = RectF()
     private var layoutModeRect = RectF()
     private var controlEditDoneRect = RectF()
-    private var controlDragRects = Array(13) { RectF() }
-    private val controlCentersX = FloatArray(13)
-    private val controlCentersY = FloatArray(13)
+    private var controlDragRects = Array(16) { RectF() }
+    private val controlCentersX = FloatArray(16)
+    private val controlCentersY = FloatArray(16)
     private var draggingControl = -1
     private var resizingControl = -1
     private var pinchStartDistance = 0f
@@ -851,11 +851,10 @@ class TetrisView(context: Context) : View(context) {
                         }
                         settingsRestartRect.contains(event.x,event.y) -> {
                             val editor=context.getSharedPreferences("game",Context.MODE_PRIVATE).edit()
-                            for(i in 0..12){
+                            for(i in 0..15){
                                 editor.remove("control_x_$i"); editor.remove("control_y_$i")
                                 editor.remove("control_scale_$i")
                             }
-                            editor.remove("cover_board_x")
                             editor.apply()
                             invalidate()
                         }
@@ -869,9 +868,20 @@ class TetrisView(context: Context) : View(context) {
                     } else {
                         val coverMode=(width.toFloat()/height.coerceAtLeast(1)) in .78f..1.22f
                         draggingControl=if(coverMode) {
-                            if (boardDragRect.contains(event.x,event.y)) 13
-                            else (5..12).firstOrNull { controlDragRects[it].contains(event.x,event.y) } ?: -1
-                        } else (0..4).firstOrNull { controlDragRects[it].contains(event.x,event.y) } ?: -1
+                            when {
+                                controlDragRects[15].contains(event.x,event.y) -> 15
+                                controlDragRects[14].contains(event.x,event.y) -> 14
+                                boardDragRect.contains(event.x,event.y) -> 13
+                                else -> (5..12).firstOrNull { controlDragRects[it].contains(event.x,event.y) } ?: -1
+                            }
+                        } else {
+                            when {
+                                controlDragRects[15].contains(event.x,event.y) -> 15
+                                controlDragRects[14].contains(event.x,event.y) -> 14
+                                controlDragRects[13].contains(event.x,event.y) -> 13
+                                else -> (0..4).firstOrNull { controlDragRects[it].contains(event.x,event.y) } ?: -1
+                            }
+                        }
                         if(draggingControl==13){
                             dragOffsetX=event.x-boardDragRect.centerX()
                             dragOffsetY=event.y-boardDragRect.centerY()
@@ -933,7 +943,7 @@ class TetrisView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
-                if (customControlEdit && draggingControl in 0..12 && event.pointerCount >= 2) {
+                if (customControlEdit && draggingControl in 0..15 && event.pointerCount >= 2) {
                     val dx = event.getX(0)-event.getX(1)
                     val dy = event.getY(0)-event.getY(1)
                     pinchStartDistance = kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(1f)
@@ -944,7 +954,7 @@ class TetrisView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                if (customControlEdit && resizingControl in 0..12 && event.pointerCount >= 2) {
+                if (customControlEdit && resizingControl in 0..15 && event.pointerCount >= 2) {
                     val dx=event.getX(0)-event.getX(1)
                     val dy=event.getY(0)-event.getY(1)
                     val distance=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(1f)
@@ -953,12 +963,7 @@ class TetrisView(context: Context) : View(context) {
                     return true
                 }
                 if (customControlEdit && draggingControl>=0) {
-                    if (draggingControl == 13) {
-                        val half = boardWidth / 2f
-                        val centerX = (event.x - dragOffsetX).coerceIn(half + width * .02f, width - half - width * .02f)
-                        context.getSharedPreferences("game", Context.MODE_PRIVATE).edit()
-                            .putFloat("cover_board_x", centerX / width.coerceAtLeast(1)).apply()
-                    } else saveControlCenter(draggingControl,event.x-dragOffsetX,event.y-dragOffsetY)
+                    saveControlCenter(draggingControl,event.x-dragOffsetX,event.y-dragOffsetY)
                     invalidate()
                     return true
                 }
