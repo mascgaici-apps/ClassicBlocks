@@ -154,7 +154,14 @@ class TetrisView(context: Context) : View(context) {
         invalidate()
     }
 
-    fun pauseForLifecycle() { lifecyclePaused = true; invalidate() }
+    fun pauseForLifecycle() {
+        lifecyclePaused = true
+        downHeld = false
+        draggingSpeed = false
+        lastDrop = System.currentTimeMillis()
+        invalidate()
+    }
+
     fun resumeForLifecycle() {
         lifecyclePaused = false
         lastDrop = System.currentTimeMillis()
