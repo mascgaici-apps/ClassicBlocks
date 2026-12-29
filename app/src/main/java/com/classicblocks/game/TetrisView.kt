@@ -63,6 +63,7 @@ class TetrisView(context: Context) : View(context) {
     private var touchStartX = 0f
     private var touchStartY = 0f
     private var lastMoveAt = 0L
+    private var tickerAttached = false
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -75,11 +76,28 @@ class TetrisView(context: Context) : View(context) {
                     invalidate()
                 }
             }
-            handler.postDelayed(this, 35L)
+            if (tickerAttached) handler.postDelayed(this, 35L)
         }
     }
 
-    init { isFocusable = true; handler.post(ticker) }
+    init { isFocusable = true }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!tickerAttached) {
+            tickerAttached = true
+            handler.removeCallbacks(ticker)
+            handler.post(ticker)
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        tickerAttached = false
+        handler.removeCallbacks(ticker)
+        downHeld = false
+        draggingSpeed = false
+        super.onDetachedFromWindow()
+    }
 
     private fun valid(p: Piece, dx: Int = 0, dy: Int = 0, cells: Array<IntArray> = p.cells): Boolean =
         cells.all { c ->
