@@ -402,10 +402,10 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
             if (p.rank > -1) { selectedR = r; selectedC = c }
             invalidate(); return
         }
-        if (kotlin.math.abs(r - sr) + kotlin.math.abs(c - sc) != 1) {
+        if (!isLegalMove(sr, sc, r, c, attacker, p)) {
+            status = "不能这样移动：请沿公路或铁路行棋"
             selectedR = -1; selectedC = -1; invalidate(); return
         }
-        if (attacker.rank <= 1) { selectedR = -1; selectedC = -1; invalidate(); return }
         if (p == null) {
             board[r][c] = attacker; board[sr][sc] = null
         } else {
@@ -414,6 +414,73 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         selectedR = -1; selectedC = -1
         if (!gameOver) nextTurn()
         invalidate()
+    }
+
+    private fun isCamp(r: Int, c: Int): Boolean =
+        (r to c) in setOf(1 to 1, 1 to 3, 2 to 2, 3 to 1, 3 to 3,
+            8 to 1, 8 to 3, 9 to 2, 10 to 1, 10 to 3)
+
+    private fun isHeadquarters(r: Int, c: Int): Boolean =
+        (r to c) in setOf(5 to 1, 5 to 3, 6 to 1, 6 to 3)
+
+    // Rail edges follow the three longitudinal railways, four cross-rail rows,
+    // and the three permitted crossings of the central boundary.
+    private fun isRailEdge(r1: Int, c1: Int, r2: Int, c2: Int): Boolean {
+        val dr = r2 - r1; val dc = c2 - c1
+        if (kotlin.math.abs(dr) + kotlin.math.abs(dc) != 1) return false
+        if (dc == 0) {
+            if (c1 in listOf(0, 2, 4)) return !(minOf(r1, r2) == 5 && c1 in listOf(1, 3))
+            return minOf(r1, r2) == 5 && c1 in listOf(0, 2, 4)
+        }
+        if (dr == 0) return r1 in listOf(1, 4, 7, 10)
+        return false
+    }
+
+    private fun roadAdjacent(r1: Int, c1: Int, r2: Int, c2: Int): Boolean {
+        val dr = kotlin.math.abs(r2-r1); val dc = kotlin.math.abs(c2-c1)
+        if (dr + dc == 1) return true
+        return dr == 1 && dc == 1 && (isCamp(r1,c1) || isCamp(r2,c2))
+    }
+
+    private fun isLegalMove(sr: Int, sc: Int, r: Int, c: Int, a: Piece, target: Piece?): Boolean {
+        if (r !in 0..11 || c !in 0..4 || (sr == r && sc == c)) return false
+        if (target?.side == a.side) return false
+        if (target != null && isCamp(r,c)) return false // a camp protects its occupant
+        if (a.rank == -1 || a.rank == 0) return false // flag and mines never move
+        if (isHeadquarters(sr,sc)) return false // entering headquarters ends movement
+        if (roadAdjacent(sr,sc,r,c)) return true
+        if (!isRailEdge(sr,sc, if (r == sr) r else sr, if (c == sc) c else sc) &&
+            kotlin.math.abs(r-sr) + kotlin.math.abs(c-sc) == 1) return false
+
+        // Ordinary pieces travel straight on rails; engineers may turn at rail junctions.
+        if (a.rank != 2) {
+            if (sr != r && sc != c) return false
+            val stepR = (r-sr).compareTo(0); val stepC = (c-sc).compareTo(0)
+            var cr=sr; var cc=sc
+            while (cr != r || cc != c) {
+                val nr=cr+stepR; val nc=cc+stepC
+                if (!isRailEdge(cr,cc,nr,nc)) return false
+                cr=nr; cc=nc
+                if ((cr != r || cc != c) && board[cr][cc] != null) return false
+            }
+            return true
+        }
+        val queue = ArrayDeque<Pair<Int,Int>>()
+        val seen = mutableSetOf(sr to sc)
+        queue.add(sr to sc)
+        while(queue.isNotEmpty()) {
+            val (cr,cc)=queue.removeFirst()
+            for((dr,dc) in listOf(-1 to 0,1 to 0,0 to -1,0 to 1)) {
+                val nr=cr+dr; val nc=cc+dc
+                if(nr !in 0..11 || nc !in 0..4 || !isRailEdge(cr,cc,nr,nc) || (nr to nc) in seen) continue
+                if(nr != r || nc != c) {
+                    if(board[nr][nc] != null) continue
+                }
+                if(nr == r && nc == c) return true
+                seen.add(nr to nc); queue.add(nr to nc)
+            }
+        }
+        return false
     }
 
     private fun resolveBattle(sr: Int, sc: Int, r: Int, c: Int, a: Piece, d: Piece) {
@@ -466,12 +533,10 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         val moves = mutableListOf<Move>()
         for (r in 0..11) for (c in 0..4) {
             val a = board[r][c] ?: continue
-            if (a.side != 0 || a.rank <= 1 || (mode == Mode.DARK && !a.revealed)) continue
-            for ((dr, dc) in listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)) {
-                val nr = r + dr; val nc = c + dc
-                if (nr !in 0..11 || nc !in 0..4) continue
+            if (a.side != 0 || a.rank <= 0 || isHeadquarters(r,c) || (mode == Mode.DARK && !a.revealed)) continue
+            for (nr in 0..11) for (nc in 0..4) {
                 val d = board[nr][nc]
-                if (d?.side == 0) continue
+                if (d?.side == 0 || !isLegalMove(r,c,nr,nc,a,d)) continue
                 if (d == null) moves.add(Move(r,c,nr,nc, if (difficulty == 0) Random.nextInt(0,8) else 1))
                 else if (d.side == 1 && (mode != Mode.DARK || d.revealed)) {
                     val score = when {
