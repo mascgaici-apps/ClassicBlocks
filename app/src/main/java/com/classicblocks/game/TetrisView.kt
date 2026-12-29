@@ -14,8 +14,8 @@ import kotlin.random.Random
 
 class TetrisView(context: Context) : View(context) {
     private val black = Color.BLACK
-    private val gray = Color.rgb(150, 150, 150)
-    private val dim = Color.rgb(55, 55, 55)
+    private val gray = Color.rgb(175, 175, 175)
+    private val midGray = Color.rgb(88, 88, 88)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val handler = Handler(Looper.getMainLooper())
     private val rows = 20
@@ -496,17 +496,24 @@ class TetrisView(context: Context) : View(context) {
     }
 
     private fun drawBoard(canvas: Canvas) {
-        // LCD pixels: light-gray screen, crisp black grid and dark pixel blocks.
-        paint.color = gray
+        // Retro LCD playfield: black glass, thin light-gray grid lines.
+        paint.color = black
         paint.style = Paint.Style.FILL
         canvas.drawRect(boardLeft, boardTop, boardLeft + boardWidth, boardTop + boardHeight, paint)
-        paint.color = black
+
+        paint.color = gray
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.25f
+        paint.strokeWidth = maxOf(.65f, cell * .025f)
         canvas.drawRect(boardLeft, boardTop, boardLeft + boardWidth, boardTop + boardHeight, paint)
-        paint.strokeWidth = .65f
-        for (c in 1 until cols) canvas.drawLine(boardLeft + c * cell, boardTop, boardLeft + c * cell, boardTop + boardHeight, paint)
-        for (r in 1 until rows) canvas.drawLine(boardLeft, boardTop + r * cell, boardLeft + boardWidth, boardTop + r * cell, paint)
+        paint.strokeWidth = maxOf(.45f, cell * .014f)
+        for (c in 1 until cols) {
+            val x = boardLeft + c * cell
+            canvas.drawLine(x, boardTop, x, boardTop + boardHeight, paint)
+        }
+        for (r in 1 until rows) {
+            val y = boardTop + r * cell
+            canvas.drawLine(boardLeft, y, boardLeft + boardWidth, y, paint)
+        }
         paint.style = Paint.Style.FILL
         for (r in 0 until rows) for (c in 0 until cols) if (board[r][c] != 0) drawBlock(canvas, c, r)
         current.cells.forEach { drawBlock(canvas, current.x + it[0], current.y + it[1]) }
@@ -527,27 +534,53 @@ class TetrisView(context: Context) : View(context) {
         if (y < 0) return
         val l = boardLeft + x * cell
         val t = boardTop + y * cell
-        val inset = maxOf(1f, cell * .07f)
-        paint.color = black
+        val inset = maxOf(.8f, cell * .075f)
+        val outer = RectF(l + inset, t + inset, l + cell - inset, t + cell - inset)
+        val radius = maxOf(1f, cell * .08f)
+
+        // Hollow, embossed LCD pixel: pale rim, dark-gray channel, black recessed center.
+        paint.color = gray
         paint.style = Paint.Style.FILL
-        canvas.drawRect(l + inset, t + inset, l + cell - inset, t + cell - inset, paint)
-        // Tiny gray highlight gives each LCD pixel a crisp, old-console look.
+        canvas.drawRoundRect(outer, radius, radius, paint)
+
+        val channelInset = maxOf(1f, cell * .16f)
+        val channel = RectF(outer.left + channelInset, outer.top + channelInset,
+            outer.right - channelInset, outer.bottom - channelInset)
+        paint.color = midGray
+        canvas.drawRoundRect(channel, radius * .55f, radius * .55f, paint)
+
+        val centerInset = maxOf(1f, cell * .23f)
+        val center = RectF(outer.left + centerInset, outer.top + centerInset,
+            outer.right - centerInset, outer.bottom - centerInset)
+        paint.color = black
+        canvas.drawRoundRect(center, radius * .35f, radius * .35f, paint)
+
+        // Fine inner highlight creates the classic double-line LCD relief.
         paint.color = gray
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = maxOf(.7f, cell * .045f)
-        canvas.drawLine(l + inset * 1.5f, t + inset * 1.5f, l + cell - inset * 1.5f, t + inset * 1.5f, paint)
-        canvas.drawLine(l + inset * 1.5f, t + inset * 1.5f, l + inset * 1.5f, t + cell - inset * 1.5f, paint)
+        paint.strokeWidth = maxOf(.45f, cell * .018f)
+        val detail = RectF(center.left + cell * .035f, center.top + cell * .035f,
+            center.right - cell * .035f, center.bottom - cell * .035f)
+        if (detail.width() > 1f && detail.height() > 1f) {
+            canvas.drawRoundRect(detail, radius * .22f, radius * .22f, paint)
+        }
         paint.style = Paint.Style.FILL
     }
 
     private fun drawMini(canvas: Canvas, x: Float, y: Float, size: Float) {
-        paint.color = black
-        paint.style = Paint.Style.FILL
-        canvas.drawRect(x, y, x + size, y + size, paint)
+        val inset = maxOf(.5f, size * .08f)
+        val outer = RectF(x + inset, y + inset, x + size - inset, y + size - inset)
         paint.color = gray
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = maxOf(.7f, size * .06f)
-        canvas.drawRect(x + 1, y + 1, x + size - 1, y + size - 1, paint)
+        paint.style = Paint.Style.FILL
+        canvas.drawRoundRect(outer, size * .09f, size * .09f, paint)
+        val innerInset = size * .25f
+        paint.color = midGray
+        canvas.drawRoundRect(RectF(outer.left + innerInset, outer.top + innerInset,
+            outer.right - innerInset, outer.bottom - innerInset), size * .04f, size * .04f, paint)
+        paint.color = black
+        val centerInset = size * .32f
+        canvas.drawRect(outer.left + centerInset, outer.top + centerInset,
+            outer.right - centerInset, outer.bottom - centerInset, paint)
     }
 
     private fun hit(rect: RectF, x: Float, y: Float): Boolean {
