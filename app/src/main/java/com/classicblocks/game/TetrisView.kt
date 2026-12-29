@@ -513,7 +513,7 @@ class TetrisView(context: Context) : View(context) {
     }
 
     private fun drawSpeedSlider(canvas: Canvas, rect: RectF, buttonSize: Float) {
-        paint.color = dim
+        paint.color = black
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 4f
         canvas.drawLine(rect.left, rect.centerY(), rect.right, rect.centerY(), paint)
