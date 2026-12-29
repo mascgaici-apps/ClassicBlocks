@@ -72,6 +72,10 @@ class TetrisView(context: Context) : View(context) {
     private val controlCentersX = FloatArray(13)
     private val controlCentersY = FloatArray(13)
     private var draggingControl = -1
+    private var resizingControl = -1
+    private var pinchStartDistance = 0f
+    private var pinchStartScale = 1f
+    private var coverButtonShape = context.getSharedPreferences("game", Context.MODE_PRIVATE).getInt("cover_button_shape", 0).coerceIn(0, 2)
     private var dragOffsetX = 0f
     private var dragOffsetY = 0f
     private var customControlEdit = false
@@ -312,6 +316,15 @@ class TetrisView(context: Context) : View(context) {
         return result
     }
 
+    private fun controlScale(index: Int): Float =
+        context.getSharedPreferences("game", Context.MODE_PRIVATE)
+            .getFloat("control_scale_$index", 1f).coerceIn(.55f, 2.2f)
+
+    private fun saveControlScale(index: Int, scale: Float) {
+        context.getSharedPreferences("game", Context.MODE_PRIVATE).edit()
+            .putFloat("control_scale_$index", scale.coerceIn(.55f, 2.2f)).apply()
+    }
+
     private fun saveControlCenter(index: Int, x: Float, y: Float) {
         val w = width.toFloat().coerceAtLeast(1f)
         val h = height.toFloat().coerceAtLeast(1f)
@@ -375,8 +388,9 @@ class TetrisView(context: Context) : View(context) {
             val defaultCenterX = sideX + sideButtonW/2f
             val defaultCenterY = top + sideButtonH/2f
             val center = controlCenter(5+i,w,h,defaultCenterX/w,defaultCenterY/h)
-            RectF(center.first-sideButtonW/2f,center.second-sideButtonH/2f,
-                center.first+sideButtonW/2f,center.second+sideButtonH/2f)
+            val scale = controlScale(5+i)
+            RectF(center.first-sideButtonW*scale/2f,center.second-sideButtonH*scale/2f,
+                center.first+sideButtonW*scale/2f,center.second+sideButtonH*scale/2f)
         }
         for(i in 0..7) controlDragRects[5+i]=RectF(rects[i])
         leftRect = rects[0]
@@ -396,7 +410,18 @@ class TetrisView(context: Context) : View(context) {
                 "B" -> "落下"
                 else -> label
             }
-            button(canvas, rects[i], display, buttonSize * if (label.length > 1) .72f else 1f)
+            if (coverButtonShape == 0) {
+                drawRoundKey(canvas, rects[i], display, minOf(rects[i].width(), rects[i].height()) * .48f)
+            } else if (coverButtonShape == 1) {
+                paint.color = black; paint.style = Paint.Style.FILL
+                canvas.drawRect(rects[i], paint)
+                paint.color = gray; paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f
+                canvas.drawRect(rects[i], paint); paint.style = Paint.Style.FILL
+                text(canvas, display, rects[i].centerX(), rects[i].centerY()+buttonSize*.34f,
+                    buttonSize*if(label.length>1).72f else 1f, Paint.Align.CENTER)
+            } else {
+                button(canvas, rects[i], display, buttonSize * if (label.length > 1) .72f else 1f)
+            }
         }
         if (customControlEdit) {
             paint.color=gray
@@ -407,7 +432,7 @@ class TetrisView(context: Context) : View(context) {
             paint.style=Paint.Style.FILL
             controlEditDoneRect=RectF(w*.76f,h*.025f,w*.95f,h*.085f)
             button(canvas,controlEditDoneRect,"完成",titleSize*.55f)
-            text(canvas,"拖动棋盘左右移动；拖动按键调整位置",w*.5f,h*.12f,titleSize*.42f,Paint.Align.CENTER)
+            text(canvas,"拖动移动；双指捏合缩放；点按按键切换形状",w*.5f,h*.12f,titleSize*.40f,Paint.Align.CENTER)
         }
 
         val speedY = h * .925f
@@ -468,12 +493,12 @@ class TetrisView(context: Context) : View(context) {
         val sideX = boardLeft + boardWidth + w * .055f
         val sideSize = (unit * .033f).coerceIn(10f, 17f)
         lcdText(canvas, "NEXT", sideX, h * .165f, sideSize)
-        val miniCell = cell * .48f
+        val miniCell = cell * .68f
         val minX = shapes[nextType].minOf { it[0] }
         val minY = shapes[nextType].minOf { it[1] }
         shapes[nextType].forEach {
             drawMini(canvas, sideX + (it[0] - minX) * miniCell,
-                h * .19f + (it[1] - minY) * miniCell, miniCell * .82f)
+                h * .185f + (it[1] - minY) * miniCell, miniCell * .86f)
         }
         val statsY = h * .335f
         lcdText(canvas, "SCORE", sideX, statsY, sideSize * .9f)
@@ -485,7 +510,7 @@ class TetrisView(context: Context) : View(context) {
         lcdText(canvas, "SPEED  $speed", sideX, h * .595f, sideSize * .85f)
 
         // Large, separated physical controls: cross-shaped D-pad + two round keys.
-        val key = (w * .17f).coerceIn(70f, 205f)
+        val key = (w * .17f).coerceIn(70f, 205f) * controlScale(0)
         val dX = controlCenter(0, w, h, .275f, .785f).first
         val dY = controlCenter(0, w, h, .275f, .785f).second
         val arm = key * .78f
@@ -500,15 +525,17 @@ class TetrisView(context: Context) : View(context) {
         val actionR = (key * .56f).coerceIn(42f, 92f)
         val aCenter = controlCenter(1, w, h, .715f, .785f)
         val bCenter = controlCenter(2, w, h, .855f, .785f)
+        val actionRA = actionR * controlScale(1)
+        val actionRB = actionR * controlScale(2)
         val aX = aCenter.first
         val bX = bCenter.first
         val actionY = aCenter.second
-        rotateRect = RectF(aX - actionR, actionY - actionR, aX + actionR, actionY + actionR)
-        pauseRect = RectF(bX - actionR, actionY - actionR, bX + actionR, actionY + actionR)
-        drawRoundKey(canvas, rotateRect, "A", actionR)
-        drawRoundKey(canvas, pauseRect, "B", actionR)
-        controlDragRects[1] = RectF(aX-actionR*1.2f,actionY-actionR*1.2f,aX+actionR*1.2f,actionY+actionR*1.2f)
-        controlDragRects[2] = RectF(bX-actionR*1.2f,actionY-actionR*1.2f,bX+actionR*1.2f,actionY+actionR*1.2f)
+        rotateRect = RectF(aX - actionRA, actionY - actionRA, aX + actionRA, actionY + actionRA)
+        pauseRect = RectF(bX - actionRB, actionY - actionRB, bX + actionRB, actionY + actionRB)
+        drawRoundKey(canvas, rotateRect, "A", actionRA)
+        drawRoundKey(canvas, pauseRect, "B", actionRB)
+        controlDragRects[1] = RectF(aX-actionRA*1.2f,actionY-actionRA*1.2f,aX+actionRA*1.2f,actionY+actionRA*1.2f)
+        controlDragRects[2] = RectF(bX-actionRB*1.2f,actionY-actionRB*1.2f,bX+actionRB*1.2f,actionY+actionRB*1.2f)
         text(canvas, "旋转", rotateRect.centerX(), rotateRect.bottom + key * .38f,
             key * .19f, Paint.Align.CENTER)
         text(canvas, "快速落下", pauseRect.centerX(), pauseRect.bottom + key * .38f,
@@ -519,10 +546,12 @@ class TetrisView(context: Context) : View(context) {
         val smallH = key * .34f
         val menuCenter = controlCenter(3, w, h, .37f, .895f)
         val startCenter = controlCenter(4, w, h, .63f, .895f)
-        selectRect = RectF(menuCenter.first-smallW/2f,menuCenter.second-smallH/2f,
-            menuCenter.first+smallW/2f,menuCenter.second+smallH/2f)
-        restartRect = RectF(startCenter.first-smallW/2f,startCenter.second-smallH/2f,
-            startCenter.first+smallW/2f,startCenter.second+smallH/2f)
+        val menuW=smallW*controlScale(3); val menuH=smallH*controlScale(3)
+        val startW=smallW*controlScale(4); val startH=smallH*controlScale(4)
+        selectRect = RectF(menuCenter.first-menuW/2f,menuCenter.second-menuH/2f,
+            menuCenter.first+menuW/2f,menuCenter.second+menuH/2f)
+        restartRect = RectF(startCenter.first-startW/2f,startCenter.second-startH/2f,
+            startCenter.first+startW/2f,startCenter.second+startH/2f)
         controlDragRects[3] = RectF(selectRect)
         controlDragRects[4] = RectF(restartRect)
         drawSmallKey(canvas, selectRect, "MENU")
@@ -536,7 +565,7 @@ class TetrisView(context: Context) : View(context) {
             paint.style = Paint.Style.FILL
             controlEditDoneRect = RectF(w*.76f,h*.025f,w*.95f,h*.085f)
             button(canvas,controlEditDoneRect,"完成",titleSize*.55f)
-            text(canvas,"按住按键拖动调整位置",w*.5f,h*.105f,titleSize*.52f,Paint.Align.CENTER)
+            text(canvas,"拖动移动；双指捏合缩放",w*.5f,h*.105f,titleSize*.52f,Paint.Align.CENTER)
         }
 
         // Speed is a tactile-style slider at the bottom edge.
@@ -767,7 +796,10 @@ class TetrisView(context: Context) : View(context) {
                         }
                         settingsRestartRect.contains(event.x,event.y) -> {
                             val editor=context.getSharedPreferences("game",Context.MODE_PRIVATE).edit()
-                            for(i in 0..12){ editor.remove("control_x_$i"); editor.remove("control_y_$i") }
+                            for(i in 0..12){
+                                editor.remove("control_x_$i"); editor.remove("control_y_$i")
+                                editor.remove("control_scale_$i")
+                            }
                             editor.remove("cover_board_x")
                             editor.apply()
                             invalidate()
@@ -845,7 +877,26 @@ class TetrisView(context: Context) : View(context) {
                 }
                 return true
             }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (customControlEdit && draggingControl in 0..12 && event.pointerCount >= 2) {
+                    val dx = event.getX(0)-event.getX(1)
+                    val dy = event.getY(0)-event.getY(1)
+                    pinchStartDistance = kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(1f)
+                    pinchStartScale = controlScale(draggingControl)
+                    resizingControl = draggingControl
+                    draggingControl = -1
+                }
+                return true
+            }
             MotionEvent.ACTION_MOVE -> {
+                if (customControlEdit && resizingControl in 0..12 && event.pointerCount >= 2) {
+                    val dx=event.getX(0)-event.getX(1)
+                    val dy=event.getY(0)-event.getY(1)
+                    val distance=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(1f)
+                    saveControlScale(resizingControl,pinchStartScale*distance/pinchStartDistance)
+                    invalidate()
+                    return true
+                }
                 if (customControlEdit && draggingControl>=0) {
                     if (draggingControl == 13) {
                         val half = boardWidth / 2f
@@ -898,7 +949,12 @@ class TetrisView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
+                if (event.actionMasked == MotionEvent.ACTION_POINTER_UP && resizingControl >= 0) {
+                    resizingControl = -1
+                    return true
+                }
                 draggingControl=-1
+                resizingControl=-1
                 if (boardTouchActive) {
                     if (event.actionMasked==MotionEvent.ACTION_UP && !boardTouchMoved &&
                         running && !lifecyclePaused && !gameOver) {
