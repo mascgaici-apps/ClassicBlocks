@@ -228,15 +228,20 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
     }
 
     private fun drawHero(c: Canvas) {
-        p.color = Color.LTGRAY
-        c.drawRect(heroX + 4f, heroY + 10f, heroX + 24f, heroY + 34f, p)
-        c.drawRect(heroX + 1f, heroY + 4f, heroX + 27f, heroY + 14f, p)
         p.color = Color.DKGRAY
-        c.drawRect(heroX + 4f, heroY, heroX + 24f, heroY + 8f, p)
-        p.color = Color.BLACK
-        val eyeX = if (facing > 0) heroX + 20f else heroX + 8f
-        c.drawRect(eyeX, heroY + 12f, eyeX + 3f, heroY + 16f, p)
+        c.drawRect(heroX + 2f, heroY + 2f, heroX + 26f, heroY + 9f, p)
+        c.drawRect(heroX + 6f, heroY - 2f, heroX + 22f, heroY + 4f, p)
         p.color = Color.LTGRAY
+        c.drawRect(heroX + 5f, heroY + 9f, heroX + 23f, heroY + 20f, p)
+        p.color = Color.BLACK
+        val eyeX = if (facing > 0) heroX + 18f else heroX + 8f
+        c.drawRect(eyeX, heroY + 12f, eyeX + 3f, heroY + 15f, p)
+        p.color = Color.DKGRAY
+        c.drawRect(heroX + 3f, heroY + 20f, heroX + 25f, heroY + 32f, p)
+        p.color = Color.LTGRAY
+        c.drawRect(heroX + 1f, heroY + 23f, heroX + 5f, heroY + 29f, p)
+        c.drawRect(heroX + 23f, heroY + 23f, heroX + 27f, heroY + 29f, p)
+        p.color = Color.BLACK
         c.drawRect(heroX + 3f, heroY + 31f, heroX + 13f, heroY + 38f, p)
         c.drawRect(heroX + 16f, heroY + 31f, heroX + 26f, heroY + 38f, p)
     }
@@ -318,17 +323,24 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
                     return true
                 }
                 val index = e.actionIndex
-                if (pauseRect.contains(e.getX(index), e.getY(index))) {
-                    paused = true
-                    leftHeld = false
-                    rightHeld = false
-                    jumpHeld = false
+                val px = e.getX(index); val py = e.getY(index)
+                if (settingsRect.contains(px, py)) { editControls = !editControls; leftHeld = false; rightHeld = false; jumpHeld = false; return true }
+                if (pauseRect.contains(px, py)) { paused = true; leftHeld = false; rightHeld = false; jumpHeld = false; return true }
+                if (editControls) {
+                    draggingControl = when { leftRect.contains(px, py) -> 0; rightRect.contains(px, py) -> 1; jumpRect.contains(px, py) -> 2; else -> -1 }
+                    val r = when (draggingControl) { 0 -> leftRect; 1 -> rightRect; 2 -> jumpRect; else -> null }
+                    if (r != null) { dragDx = px - r.left; dragDy = py - r.top }
                     return true
                 }
                 updateHeldControls(e, triggerJumpAt = index)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (editControls && draggingControl >= 0) {
+                    val r = when (draggingControl) { 0 -> leftRect; 1 -> rightRect; else -> jumpRect }
+                    r.offsetTo((e.getX(0) - dragDx).coerceIn(0f, width - r.width()), (e.getY(0) - dragDy).coerceIn(48f, height - r.height()))
+                    return true
+                }
                 updateHeldControls(e)
                 return true
             }
@@ -337,9 +349,9 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                leftHeld = false
-                rightHeld = false
-                jumpHeld = false
+                if (editControls && draggingControl >= 0) context.getSharedPreferences("platform_controls", Context.MODE_PRIVATE).edit().putFloat("left_x", leftRect.left).putFloat("left_y", leftRect.top).putFloat("right_x", rightRect.left).putFloat("right_y", rightRect.top).putFloat("jump_x", jumpRect.left).putFloat("jump_y", jumpRect.top).apply()
+                draggingControl = -1
+                leftHeld = false; rightHeld = false; jumpHeld = false
                 return true
             }
         }
@@ -358,10 +370,7 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
             if (rightRect.contains(px, py)) rightHeld = true
             if (jumpRect.contains(px, py)) {
                 jumpHeld = true
-                if (i == triggerJumpAt && grounded) {
-                    vy = -420f
-                    grounded = false
-                }
+                if (i == triggerJumpAt) jumpBuffer = 0.14f
             }
         }
     }
