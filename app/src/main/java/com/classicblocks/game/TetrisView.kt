@@ -196,7 +196,7 @@ class TetrisView(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         val ratio = if (h == 0f) 0f else w / h
-        val coverLayout = ratio in 0.65f..1.35f
+        val coverLayout = ratio in 0.78f..1.22f
         if (coverLayout) drawCoverLayout(canvas, w, h) else drawHandheldLayout(canvas, w, h)
     }
 
