@@ -57,6 +57,7 @@ class TetrisView(context: Context) : View(context) {
     private var leftRect = RectF()
     private var rotateRect = RectF()
     private var rightRect = RectF()
+    private var upRect = RectF()
     private var speedRect = RectF()
     private var downHeld = false
     private var draggingSpeed = false
@@ -293,68 +294,109 @@ class TetrisView(context: Context) : View(context) {
         }
     }
 
-    // Tall inner screens retain the classic handheld-console presentation.
+    // Tall inner screens use a compact monochrome handheld-console layout.
     private fun drawHandheldLayout(canvas: Canvas, w: Float, h: Float) {
-        val titleSize = (minOf(w, h) * .055f).coerceIn(15f, 34f)
-        text(canvas, "经典方块", w / 2f, h * .075f, titleSize, Paint.Align.CENTER)
-        val boardAreaHeight = h * .59f
-        val boardAreaWidth = w * .68f
+        val unit = minOf(w, h)
+        val titleSize = (unit * .052f).coerceIn(16f, 29f)
+
+        // Console shell and inset LCD bezel.
+        val shell = RectF(w * .025f, h * .018f, w * .975f, h * .985f)
+        paint.color = Color.rgb(28, 28, 28)
+        paint.style = Paint.Style.FILL
+        canvas.drawRoundRect(shell, unit * .055f, unit * .055f, paint)
+        paint.color = gray
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = (unit * .006f).coerceIn(1.2f, 2.4f)
+        canvas.drawRoundRect(shell, unit * .055f, unit * .055f, paint)
+
+        text(canvas, "CLASSIC BLOCKS", w / 2f, h * .072f, titleSize * .72f, Paint.Align.CENTER)
+
+        val lcd = RectF(w * .075f, h * .105f, w * .925f, h * .645f)
+        paint.color = Color.rgb(8, 8, 8)
+        paint.style = Paint.Style.FILL
+        canvas.drawRoundRect(lcd, unit * .018f, unit * .018f, paint)
+        paint.color = gray
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = (unit * .004f).coerceIn(1f, 1.8f)
+        canvas.drawRoundRect(lcd, unit * .018f, unit * .018f, paint)
+
+        // Smaller playfield on the left; compact LCD readout on the right.
+        val boardAreaWidth = w * .445f
+        val boardAreaHeight = h * .465f
         cell = minOf(boardAreaWidth / cols, boardAreaHeight / rows)
         boardWidth = cell * cols
         boardHeight = cell * rows
-        boardLeft = w * .045f
+        boardLeft = w * .105f
         boardTop = h * .135f
         drawBoard(canvas)
 
-        val sideX = boardLeft + boardWidth + w * .035f
-        val sideSize = (minOf(w, h) * .032f).coerceIn(10f, 20f)
-        text(canvas, "下一个", sideX, boardTop + sideSize, sideSize)
+        val sideX = boardLeft + boardWidth + w * .055f
+        val sideSize = (unit * .033f).coerceIn(10f, 17f)
+        text(canvas, "NEXT", sideX, h * .165f, sideSize)
+        val miniCell = cell * .19f
+        val minX = shapes[nextType].minOf { it[0] }
+        val minY = shapes[nextType].minOf { it[1] }
         shapes[nextType].forEach {
-            drawMini(canvas, sideX + it[0] * cell * .20f,
-                boardTop + sideSize * 1.7f + it[1] * cell * .20f, cell * .17f)
+            drawMini(canvas, sideX + (it[0] - minX) * miniCell,
+                h * .19f + (it[1] - minY) * miniCell, miniCell * .82f)
         }
-        val statsY = boardTop + cell * 3.0f
-        text(canvas, "分数", sideX, statsY, sideSize)
+        val statsY = h * .335f
+        text(canvas, "SCORE", sideX, statsY, sideSize * .9f)
         text(canvas, score.toString(), sideX, statsY + sideSize * 1.35f, sideSize * 1.15f)
-        text(canvas, "最高分", sideX, statsY + sideSize * 2.8f, sideSize)
-        text(canvas, high.toString(), sideX, statsY + sideSize * 4.15f, sideSize * 1.15f)
-        text(canvas, "消行", sideX, statsY + sideSize * 5.6f, sideSize)
-        text(canvas, lines.toString(), sideX, statsY + sideSize * 6.95f, sideSize * 1.15f)
+        text(canvas, "HI-SCORE", sideX, statsY + sideSize * 2.9f, sideSize * .82f)
+        text(canvas, high.toString(), sideX, statsY + sideSize * 4.2f, sideSize * 1.05f)
+        text(canvas, "LINES", sideX, statsY + sideSize * 5.7f, sideSize * .9f)
+        text(canvas, lines.toString(), sideX, statsY + sideSize * 7.0f, sideSize * 1.05f)
+        text(canvas, "SPEED  $speed", sideX, h * .595f, sideSize * .85f)
 
-        controlTop = maxOf(boardTop + boardHeight + h * .025f, h * .72f)
-        controlHeight = (minOf(h * .068f, w * .13f)).coerceAtLeast(28f)
-        val gap = w * .025f
-        val bw = (w - gap * 5f) / 4f
-        leftRect = RectF(gap, controlTop, gap + bw, controlTop + controlHeight)
-        rotateRect = RectF(gap * 2f + bw, controlTop, gap * 2f + bw * 2f, controlTop + controlHeight)
-        rightRect = RectF(gap * 3f + bw * 2f, controlTop, gap * 3f + bw * 3f, controlTop + controlHeight)
-        downRect = RectF(gap * 4f + bw * 3f, controlTop, gap * 4f + bw * 4f, controlTop + controlHeight)
-        val btnSize = (minOf(w, h) * .052f).coerceIn(16f, 27f)
-        button(canvas, leftRect, "◀", btnSize)
-        button(canvas, rotateRect, "旋转", btnSize * .72f)
-        button(canvas, rightRect, "▶", btnSize)
-        button(canvas, downRect, "▼", btnSize)
+        // Physical-style D-pad on the left and A/B/START keys on the right.
+        val keySize = (unit * .125f).coerceIn(42f, 66f)
+        val keyGap = keySize * .08f
+        val dCenterX = w * .285f
+        val dCenterY = h * .795f
+        upRect = RectF(dCenterX - keySize * .42f, dCenterY - keySize * 1.22f,
+            dCenterX + keySize * .42f, dCenterY - keySize * .38f)
+        leftRect = RectF(dCenterX - keySize * 1.22f, dCenterY - keySize * .42f,
+            dCenterX - keySize * .38f, dCenterY + keySize * .42f)
+        rightRect = RectF(dCenterX + keySize * .38f, dCenterY - keySize * .42f,
+            dCenterX + keySize * 1.22f, dCenterY + keySize * .42f)
+        downRect = RectF(dCenterX - keySize * .42f, dCenterY + keySize * .38f,
+            dCenterX + keySize * .42f, dCenterY + keySize * 1.22f)
 
-        val bottom = controlTop + controlHeight + h * .018f
-        pauseRect = RectF(w * .10f, bottom, w * .46f, bottom + controlHeight * .82f)
-        restartRect = RectF(w * .54f, bottom, w * .90f, bottom + controlHeight * .82f)
-        button(canvas, pauseRect, if (gameOver) "结束" else if (running) "暂停" else "继续", btnSize * .72f)
-        button(canvas, restartRect, "重新开始", btnSize * .72f)
+        val actionX = w * .735f
+        val actionY = h * .775f
+        val actionSize = keySize * .88f
+        rotateRect = RectF(actionX - actionSize * 1.08f, actionY - actionSize * .35f,
+            actionX - actionSize * .08f, actionY + actionSize * .65f)
+        pauseRect = RectF(actionX + actionSize * .08f, actionY - actionSize * .35f,
+            actionX + actionSize * 1.08f, actionY + actionSize * .65f)
+        restartRect = RectF(w * .405f, h * .905f, w * .595f, h * .955f)
 
-        val sliderY = bottom + controlHeight * .82f + h * .045f
-        text(canvas, "速度", w * .10f, sliderY + btnSize * .25f, btnSize * .68f)
-        speedRect = RectF(w * .27f, sliderY - btnSize * .12f, w * .82f, sliderY + btnSize * .18f)
-        drawSpeedSlider(canvas, speedRect, btnSize)
-        text(canvas, "$speed/10", w * .90f, sliderY + btnSize * .25f, btnSize * .65f, Paint.Align.RIGHT)
+        val arrowSize = keySize * .31f
+        button(canvas, upRect, "▲", arrowSize)
+        button(canvas, leftRect, "◀", arrowSize)
+        button(canvas, rightRect, "▶", arrowSize)
+        button(canvas, downRect, "▼", arrowSize)
+        button(canvas, rotateRect, "A", arrowSize * 1.05f)
+        button(canvas, pauseRect, "B", arrowSize * 1.05f)
+        text(canvas, "A 旋转", rotateRect.centerX(), rotateRect.bottom + arrowSize * .95f,
+            arrowSize * .62f, Paint.Align.CENTER)
+        text(canvas, "B 暂停", pauseRect.centerX(), pauseRect.bottom + arrowSize * .95f,
+            arrowSize * .62f, Paint.Align.CENTER)
+        button(canvas, restartRect, "START / 重开", arrowSize * .62f)
+
+        // Speed remains a player setting, shown as a small hardware-style dial.
+        speedRect = RectF(w * .20f, h * .955f, w * .80f, h * .972f)
+        drawSpeedSlider(canvas, speedRect, arrowSize * .7f)
 
         if (!running || lifecyclePaused || gameOver) {
             paint.color = Color.rgb(35, 35, 35)
             paint.style = Paint.Style.FILL
-            val overlay = RectF(boardLeft + 4, boardTop + boardHeight * .38f,
-                boardLeft + boardWidth - 4, boardTop + boardHeight * .62f)
-            canvas.drawRoundRect(overlay, 8f, 8f, paint)
+            val overlay = RectF(boardLeft + 3, boardTop + boardHeight * .40f,
+                boardLeft + boardWidth - 3, boardTop + boardHeight * .60f)
+            canvas.drawRoundRect(overlay, 6f, 6f, paint)
             text(canvas, if (gameOver) "游戏结束" else "已暂停",
-                overlay.centerX(), overlay.centerY(), titleSize * .85f, Paint.Align.CENTER)
+                overlay.centerX(), overlay.centerY(), titleSize * .72f, Paint.Align.CENTER)
         }
     }
 
@@ -410,7 +452,7 @@ class TetrisView(context: Context) : View(context) {
                     if (running && !lifecyclePaused && !gameOver) { move(-1, 0); invalidate() }
                 } else if (rightRect.contains(event.x, event.y)) {
                     if (running && !lifecyclePaused && !gameOver) { move(1, 0); invalidate() }
-                } else if (rotateRect.contains(event.x, event.y)) {
+                } else if (rotateRect.contains(event.x, event.y) || upRect.contains(event.x, event.y)) {
                     if (running && !lifecyclePaused && !gameOver) { rotate(); invalidate() }
                 } else if (downRect.contains(event.x, event.y)) {
                     if (running && !lifecyclePaused && !gameOver) {
