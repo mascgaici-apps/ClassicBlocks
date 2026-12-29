@@ -359,6 +359,7 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
     }
 
     private fun updateHeldControls(e: MotionEvent, skipIndex: Int = -1, triggerJumpAt: Int = -1) {
+        val wasJumpHeld = jumpHeld
         leftHeld = false
         rightHeld = false
         jumpHeld = false
@@ -368,11 +369,10 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
             val py = e.getY(i)
             if (leftRect.contains(px, py)) leftHeld = true
             if (rightRect.contains(px, py)) rightHeld = true
-            if (jumpRect.contains(px, py)) {
-                jumpHeld = true
-                if (i == triggerJumpAt) jumpBuffer = 0.14f
-            }
+            if (jumpRect.contains(px, py)) jumpHeld = true
         }
+        // Buffer a jump on a fresh press, or when a held finger slides into the jump area.
+        if (jumpHeld && (!wasJumpHeld || triggerJumpAt >= 0)) jumpBuffer = 0.16f
     }
 
     private fun resetGame() {
