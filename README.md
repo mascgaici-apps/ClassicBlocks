@@ -20,3 +20,12 @@ Android Studio 打开项目，等待 Gradle Sync 后执行 `:app:assembleDebug`�
 ## Build
 
 The project uses Java 17 and Kotlin JVM target 17. GitHub Actions builds the debug APK on pushes to `main` and uploads it as the `ClassicBlocks-debug-apk` artifact.
+
+## Game design
+
+- Classic endless Tetris-style play: score and cleared lines are tracked, with no score-triggered automatic speed increase.
+- Player-controlled fall speed (1–10), saved locally between launches.
+- Responsive Canvas layout adapts to portrait, landscape, and compact cover displays; the activity is not locked to portrait.
+- Monochrome black-and-gray retro handheld presentation and adaptive launcher icon.
+- Minimum Android version: Android 8.0 (API 26).
+
