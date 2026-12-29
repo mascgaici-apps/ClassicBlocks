@@ -43,6 +43,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
     private var home = RectF()
     private var settings = RectF()
     private var finishLayout = RectF()
+    private var resetLayout = RectF()
     private var editingLayout = false
     private var dragging: Control? = null
     private var dragOffsetX = 0f
@@ -175,6 +176,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
     }
 
     private fun applySavedControlPosition(control: Control) {
+        if (editingLayout && dragging == control) return
         val key = "${if (layoutLandscape) "land" else "port"}_${control.name.lowercase()}"
         val nx = prefs.getFloat("${key}_x", -1f)
         val ny = prefs.getFloat("${key}_y", -1f)
@@ -206,7 +208,6 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
             .remove("${prefix}down_x").remove("${prefix}down_y")
             .remove("${prefix}left_x").remove("${prefix}left_y")
             .remove("${prefix}right_x").remove("${prefix}right_y").apply()
-        editingLayout = false
         invalidate()
     }
 
@@ -357,8 +358,10 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
         drawButton(c, settings, "设置")
 
         if (editingLayout) {
-            finishLayout = RectF(w * .34f, h * .025f, w * .66f, h * .09f)
+            finishLayout = RectF(w * .58f, h * .025f, w * .78f, h * .09f)
+            resetLayout = RectF(w * .80f, h * .025f, w * .99f, h * .09f)
             drawButton(c, finishLayout, "完成")
+            drawButton(c, resetLayout, "恢复默认")
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 3f
             paint.color = Color.YELLOW
@@ -430,6 +433,8 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
                         saveControlPosition(moving)
                     } else if (hit(finishLayout, e.x, e.y)) {
                         editingLayout = false
+                    } else if (hit(resetLayout, e.x, e.y)) {
+                        restoreControlPositions()
                     } else if (hit(settings, e.x, e.y)) {
                         editingLayout = false
                     } else if (hit(up, e.x, e.y)) {
