@@ -16,3 +16,7 @@ Android Studio 打开项目，等待 Gradle Sync 后执行 `:app:assembleDebug`�
 
 ## 当前状态
 开发基线已提交；仍需通过 CI 编译及 Android 真机测试后才可标记为正式发布。
+
+## Build
+
+The project uses Java 17 and Kotlin JVM target 17. GitHub Actions builds the debug APK on pushes to `main` and uploads it as the `ClassicBlocks-debug-apk` artifact.
