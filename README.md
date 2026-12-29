@@ -25,6 +25,8 @@ The project uses Java 17 and Kotlin JVM target 17. GitHub Actions builds the deb
 
 - Classic endless Tetris-style play: score and cleared lines are tracked, with no score-triggered automatic speed increase.
 - Player-controlled fall speed (1–10), saved locally between launches.
+- Inner display: classic handheld-console layout with board, next-piece preview, statistics, and controls.
+- Cover display: dedicated compact layout with a tall centered board and separate control keys on the left and right.
 - Responsive Canvas layout adapts to portrait, landscape, and compact cover displays; the activity is not locked to portrait.
 - Monochrome black-and-gray retro handheld presentation and adaptive launcher icon.
 - Minimum Android version: Android 8.0 (API 26).
