@@ -148,10 +148,15 @@ class SnakeView(context:Context,private val onHome:()->Unit):View(context){
      hit(down,e.x,e.y)->setDirection(Dir.DOWN)
      hit(left,e.x,e.y)->setDirection(Dir.LEFT)
      hit(right,e.x,e.y)->setDirection(Dir.RIGHT)
-     board.contains(e.x,e.y)->{
+     else->{
+      // Swipe steering works across the entire game surface, not only inside the board.
+      // Button taps above remain available as an optional control method.
       val dx=e.x-touchX;val dy=e.y-touchY
-      if(abs(dx)>abs(dy)&&abs(dx)>cell*.35f)setDirection(if(dx>0)Dir.RIGHT else Dir.LEFT)
-      else if(abs(dy)>cell*.35f)setDirection(if(dy>0)Dir.DOWN else Dir.UP)
+      val threshold=maxOf(cell*.30f,18f*resources.displayMetrics.density)
+      if(maxOf(abs(dx),abs(dy))>threshold){
+       if(abs(dx)>abs(dy))setDirection(if(dx>0)Dir.RIGHT else Dir.LEFT)
+       else setDirection(if(dy>0)Dir.DOWN else Dir.UP)
+      }
      }
     }
     invalidate();performClick();return true
