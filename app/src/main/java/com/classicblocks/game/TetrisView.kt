@@ -283,7 +283,7 @@ class TetrisView(context: Context) : View(context) {
         sideToggleRect=RectF(settingsPanelRect.left+pw*.06f,by,settingsPanelRect.left+pw*.06f+bw,by+bh)
         settingsRestartRect=RectF(settingsPanelRect.centerX()-bw/2f,by,settingsPanelRect.centerX()+bw/2f,by+bh)
         settingsCloseRect=RectF(settingsPanelRect.right-pw*.06f-bw,by,settingsPanelRect.right-pw*.06f,by+bh)
-        button(canvas,sideToggleRect,controlsOnLeft?"按键：左":"按键：右",ts*.54f)
+        button(canvas,sideToggleRect,if (controlsOnLeft) "按键：左" else "按键：右",ts*.54f)
         button(canvas,settingsRestartRect,"重新开始",ts*.54f)
         button(canvas,settingsCloseRect,"关闭",ts*.54f)
     }
