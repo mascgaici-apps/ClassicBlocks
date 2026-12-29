@@ -195,29 +195,91 @@ class TetrisView(context: Context) : View(context) {
         canvas.drawColor(black)
         val w = width.toFloat()
         val h = height.toFloat()
-        val landscape = w > h * 1.12f
+        val ratio = if (h == 0f) 0f else w / h
+        val coverLayout = ratio in 0.65f..1.35f
+        if (coverLayout) drawCoverLayout(canvas, w, h) else drawHandheldLayout(canvas, w, h)
+    }
+
+    // Near-square cover screens use a dedicated center-board / side-controls layout.
+    private fun drawCoverLayout(canvas: Canvas, w: Float, h: Float) {
+        val unit = minOf(w, h)
+        val titleSize = (unit * .045f).coerceIn(14f, 23f)
+        text(canvas, "经典方块", w / 2f, h * .055f, titleSize, Paint.Align.CENTER)
+        val statSize = (unit * .027f).coerceIn(9f, 14f)
+        text(canvas, "分数  $score", w * .25f, h * .105f, statSize, Paint.Align.CENTER)
+        text(canvas, "最高  $high", w * .50f, h * .105f, statSize, Paint.Align.CENTER)
+        text(canvas, "消行  $lines", w * .75f, h * .105f, statSize, Paint.Align.CENTER)
+
+        val boardAreaW = w * .39f
+        val boardAreaH = h * .70f
+        cell = minOf(boardAreaW / cols, boardAreaH / rows)
+        boardWidth = cell * cols
+        boardHeight = cell * rows
+        boardLeft = (w - boardWidth) / 2f
+        boardTop = h * .145f
+
+        drawBoard(canvas)
+
+        val sideButtonW = w * .19f
+        val sideButtonH = (h * .075f).coerceIn(34f, 58f)
+        val leftX = w * .025f
+        val rightX = w - w * .025f - sideButtonW
+        val centerY = boardTop + boardHeight * .48f
+        val gap = h * .035f
+
+        leftRect = RectF(leftX, centerY - sideButtonH - gap / 2f,
+            leftX + sideButtonW, centerY - gap / 2f)
+        rightRect = RectF(leftX, centerY + gap / 2f,
+            leftX + sideButtonW, centerY + sideButtonH + gap / 2f)
+        pauseRect = RectF(leftX, centerY + sideButtonH + gap * 1.5f,
+            leftX + sideButtonW, centerY + sideButtonH * 2f + gap * 1.5f)
+
+        rotateRect = RectF(rightX, centerY - sideButtonH - gap / 2f,
+            rightX + sideButtonW, centerY - gap / 2f)
+        downRect = RectF(rightX, centerY + gap / 2f,
+            rightX + sideButtonW, centerY + sideButtonH + gap / 2f)
+        restartRect = RectF(rightX, centerY + sideButtonH + gap * 1.5f,
+            rightX + sideButtonW, centerY + sideButtonH * 2f + gap * 1.5f)
+
+        val buttonSize = (unit * .036f).coerceIn(13f, 20f)
+        button(canvas, leftRect, "◀", buttonSize)
+        button(canvas, rightRect, "▶", buttonSize)
+        button(canvas, pauseRect, if (running) "暂停" else "继续", buttonSize * .72f)
+        button(canvas, rotateRect, "旋转", buttonSize * .72f)
+        button(canvas, downRect, "▼", buttonSize)
+        button(canvas, restartRect, "重开", buttonSize * .72f)
+
+        val speedY = h * .925f
+        text(canvas, "速度", w * .08f, speedY + buttonSize * .25f, buttonSize * .7f)
+        speedRect = RectF(w * .25f, speedY - buttonSize * .12f,
+            w * .82f, speedY + buttonSize * .18f)
+        drawSpeedSlider(canvas, speedRect, buttonSize)
+        text(canvas, "$speed/10", w * .94f, speedY + buttonSize * .25f,
+            buttonSize * .68f, Paint.Align.RIGHT)
+
+        if (!running || lifecyclePaused || gameOver) {
+            paint.color = Color.rgb(35, 35, 35)
+            paint.style = Paint.Style.FILL
+            val overlay = RectF(boardLeft + 3, boardTop + boardHeight * .40f,
+                boardLeft + boardWidth - 3, boardTop + boardHeight * .60f)
+            canvas.drawRoundRect(overlay, 7f, 7f, paint)
+            text(canvas, if (gameOver) "游戏结束" else "已暂停",
+                overlay.centerX(), overlay.centerY(), titleSize * .8f, Paint.Align.CENTER)
+        }
+    }
+
+    // Tall inner screens retain the classic handheld-console presentation.
+    private fun drawHandheldLayout(canvas: Canvas, w: Float, h: Float) {
         val titleSize = (minOf(w, h) * .055f).coerceIn(15f, 34f)
         text(canvas, "经典方块", w / 2f, h * .075f, titleSize, Paint.Align.CENTER)
-
-        val boardAreaHeight = h * if (landscape) .66f else .59f
-        val boardAreaWidth = w * if (landscape) .48f else .68f
+        val boardAreaHeight = h * .59f
+        val boardAreaWidth = w * .68f
         cell = minOf(boardAreaWidth / cols, boardAreaHeight / rows)
         boardWidth = cell * cols
         boardHeight = cell * rows
-        boardLeft = if (landscape) w * .10f else w * .045f
+        boardLeft = w * .045f
         boardTop = h * .135f
-        if (boardLeft + boardWidth > w * .62f && landscape) boardLeft = w * .04f
-
-        paint.color = gray
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.5f
-        canvas.drawRect(boardLeft, boardTop, boardLeft + boardWidth, boardTop + boardHeight, paint)
-        paint.strokeWidth = .55f
-        for (c in 1 until cols) canvas.drawLine(boardLeft + c * cell, boardTop, boardLeft + c * cell, boardTop + boardHeight, paint)
-        for (r in 1 until rows) canvas.drawLine(boardLeft, boardTop + r * cell, boardLeft + boardWidth, boardTop + r * cell, paint)
-        paint.style = Paint.Style.FILL
-        for (r in 0 until rows) for (c in 0 until cols) if (board[r][c] != 0) drawBlock(canvas, c, r)
-        current.cells.forEach { drawBlock(canvas, current.x + it[0], current.y + it[1]) }
+        drawBoard(canvas)
 
         val sideX = boardLeft + boardWidth + w * .035f
         val sideSize = (minOf(w, h) * .032f).coerceIn(10f, 20f)
@@ -257,14 +319,7 @@ class TetrisView(context: Context) : View(context) {
         val sliderY = bottom + controlHeight * .82f + h * .045f
         text(canvas, "速度", w * .10f, sliderY + btnSize * .25f, btnSize * .68f)
         speedRect = RectF(w * .27f, sliderY - btnSize * .12f, w * .82f, sliderY + btnSize * .18f)
-        paint.color = dim
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 4f
-        canvas.drawLine(speedRect.left, speedRect.centerY(), speedRect.right, speedRect.centerY(), paint)
-        paint.color = gray
-        paint.style = Paint.Style.FILL
-        val knobX = speedRect.left + speedRect.width() * (speed - 1) / 9f
-        canvas.drawCircle(knobX, speedRect.centerY(), btnSize * .34f, paint)
+        drawSpeedSlider(canvas, speedRect, btnSize)
         text(canvas, "$speed/10", w * .90f, sliderY + btnSize * .25f, btnSize * .65f, Paint.Align.RIGHT)
 
         if (!running || lifecyclePaused || gameOver) {
@@ -276,6 +331,30 @@ class TetrisView(context: Context) : View(context) {
             text(canvas, if (gameOver) "游戏结束" else "已暂停",
                 overlay.centerX(), overlay.centerY(), titleSize * .85f, Paint.Align.CENTER)
         }
+    }
+
+    private fun drawBoard(canvas: Canvas) {
+        paint.color = gray
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.5f
+        canvas.drawRect(boardLeft, boardTop, boardLeft + boardWidth, boardTop + boardHeight, paint)
+        paint.strokeWidth = .55f
+        for (c in 1 until cols) canvas.drawLine(boardLeft + c * cell, boardTop, boardLeft + c * cell, boardTop + boardHeight, paint)
+        for (r in 1 until rows) canvas.drawLine(boardLeft, boardTop + r * cell, boardLeft + boardWidth, boardTop + r * cell, paint)
+        paint.style = Paint.Style.FILL
+        for (r in 0 until rows) for (c in 0 until cols) if (board[r][c] != 0) drawBlock(canvas, c, r)
+        current.cells.forEach { drawBlock(canvas, current.x + it[0], current.y + it[1]) }
+    }
+
+    private fun drawSpeedSlider(canvas: Canvas, rect: RectF, buttonSize: Float) {
+        paint.color = dim
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 4f
+        canvas.drawLine(rect.left, rect.centerY(), rect.right, rect.centerY(), paint)
+        paint.color = gray
+        paint.style = Paint.Style.FILL
+        val knobX = rect.left + rect.width() * (speed - 1) / 9f
+        canvas.drawCircle(knobX, rect.centerY(), buttonSize * .34f, paint)
     }
 
     private fun drawBlock(canvas: Canvas, x: Int, y: Int) {
