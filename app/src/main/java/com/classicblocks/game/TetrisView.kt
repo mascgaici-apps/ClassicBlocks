@@ -60,6 +60,9 @@ class TetrisView(context: Context) : View(context) {
     private var upRect = RectF()
     private var speedRect = RectF()
     private var downHeld = false
+    private var heldHorizontal = 0
+    private var horizontalPressedAt = 0L
+    private var horizontalRepeatedAt = 0L
     private var draggingSpeed = false
     private var touchStartX = 0f
     private var touchStartY = 0f
@@ -70,8 +73,17 @@ class TetrisView(context: Context) : View(context) {
         override fun run() {
             if (running && !lifecyclePaused && !gameOver) {
                 val interval = (1200L - (speed - 1) * 100L).coerceAtLeast(300L)
+                val now = System.currentTimeMillis()
+                if (heldHorizontal != 0 && !lifecyclePaused && !gameOver) {
+                    val heldFor = now - horizontalPressedAt
+                    if (heldFor >= 190L && now - horizontalRepeatedAt >= 78L) {
+                        move(heldHorizontal, 0)
+                        horizontalRepeatedAt = now
+                        invalidate()
+                    }
+                }
                 val threshold = if (downHeld) 55L else interval
-                if (System.currentTimeMillis() - lastDrop >= threshold) {
+                if (now - lastDrop >= threshold) {
                     if (!move(0, 1)) lockPiece()
                     lastDrop = System.currentTimeMillis()
                     invalidate()
@@ -96,6 +108,7 @@ class TetrisView(context: Context) : View(context) {
         tickerAttached = false
         handler.removeCallbacks(ticker)
         downHeld = false
+        heldHorizontal = 0
         draggingSpeed = false
         super.onDetachedFromWindow()
     }
@@ -176,6 +189,7 @@ class TetrisView(context: Context) : View(context) {
     fun pauseForLifecycle() {
         lifecyclePaused = true
         downHeld = false
+        heldHorizontal = 0
         draggingSpeed = false
         lastDrop = System.currentTimeMillis()
         invalidate()
@@ -352,8 +366,8 @@ class TetrisView(context: Context) : View(context) {
         // Physical-style D-pad on the left and A/B/START keys on the right.
         // Touch targets are sized from the actual view width (Canvas coordinates are px).
         // The previous 66px hard cap made keys tiny on high-resolution inner displays.
-        val keySize = (w * .15f).coerceIn(56f, 180f)
-        val dCenterX = w * .285f
+        val keySize = (w * .158f).coerceIn(64f, 190f)
+        val dCenterX = w * .275f
         val dCenterY = h * .775f
         upRect = RectF(dCenterX - keySize * .42f, dCenterY - keySize * 1.22f,
             dCenterX + keySize * .42f, dCenterY - keySize * .38f)
@@ -364,7 +378,7 @@ class TetrisView(context: Context) : View(context) {
         downRect = RectF(dCenterX - keySize * .42f, dCenterY + keySize * .38f,
             dCenterX + keySize * .42f, dCenterY + keySize * 1.22f)
 
-        val actionX = w * .735f
+        val actionX = w * .745f
         val actionY = h * .775f
         val actionSize = keySize * .96f
         rotateRect = RectF(actionX - actionSize * 1.08f, actionY - actionSize * .35f,
@@ -382,9 +396,9 @@ class TetrisView(context: Context) : View(context) {
         button(canvas, pauseRect, "B", arrowSize * 1.05f)
         text(canvas, "A 旋转", rotateRect.centerX(), rotateRect.bottom + arrowSize * .95f,
             arrowSize * .62f, Paint.Align.CENTER)
-        text(canvas, "B 暂停", pauseRect.centerX(), pauseRect.bottom + arrowSize * .95f,
+        text(canvas, "B 快速落下", pauseRect.centerX(), pauseRect.bottom + arrowSize * .95f,
             arrowSize * .62f, Paint.Align.CENTER)
-        button(canvas, restartRect, "START / 重开", arrowSize * .62f)
+        button(canvas, restartRect, if (gameOver) "START / 重开" else "START / 暂停", arrowSize * .62f)
 
         // Speed remains a player setting, shown as a small hardware-style dial.
         speedRect = RectF(w * .20f, h * .955f, w * .80f, h * .972f)
@@ -440,6 +454,18 @@ class TetrisView(context: Context) : View(context) {
         canvas.drawRect(x, y, x + size, y + size, paint)
     }
 
+    private fun hit(rect: RectF, x: Float, y: Float): Boolean {
+        val extra = 14f * resources.displayMetrics.density
+        return x >= rect.left - extra && x <= rect.right + extra &&
+            y >= rect.top - extra && y <= rect.bottom + extra
+    }
+
+    private fun hardDrop() {
+        while (move(0, 1)) { /* drop to the landing position */ }
+        lockPiece()
+        lastDrop = System.currentTimeMillis()
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -449,25 +475,42 @@ class TetrisView(context: Context) : View(context) {
                 if (speedRect.contains(event.x, event.y)) {
                     draggingSpeed = true
                     setSpeedFromTouch(event.x)
-                } else if (leftRect.contains(event.x, event.y)) {
-                    if (running && !lifecyclePaused && !gameOver) { move(-1, 0); invalidate() }
-                } else if (rightRect.contains(event.x, event.y)) {
-                    if (running && !lifecyclePaused && !gameOver) { move(1, 0); invalidate() }
+                } else if (hit(leftRect, event.x, event.y)) {
+                    if (running && !lifecyclePaused && !gameOver) {
+                        heldHorizontal = -1
+                        horizontalPressedAt = System.currentTimeMillis()
+                        horizontalRepeatedAt = horizontalPressedAt
+                        move(-1, 0)
+                        invalidate()
+                    }
+                } else if (hit(rightRect, event.x, event.y)) {
+                    if (running && !lifecyclePaused && !gameOver) {
+                        heldHorizontal = 1
+                        horizontalPressedAt = System.currentTimeMillis()
+                        horizontalRepeatedAt = horizontalPressedAt
+                        move(1, 0)
+                        invalidate()
+                    }
                 } else if (rotateRect.contains(event.x, event.y) || upRect.contains(event.x, event.y)) {
                     if (running && !lifecyclePaused && !gameOver) { rotate(); invalidate() }
-                } else if (downRect.contains(event.x, event.y)) {
+                } else if (hit(downRect, event.x, event.y)) {
                     if (running && !lifecyclePaused && !gameOver) {
                         downHeld = true
                         if (!move(0, 1)) lockPiece()
                         invalidate()
                     }
-                } else if (pauseRect.contains(event.x, event.y)) {
-                    if (!gameOver && !lifecyclePaused) {
+                } else if (hit(pauseRect, event.x, event.y)) {
+                    if (running && !lifecyclePaused && !gameOver) {
+                        hardDrop()
+                        invalidate()
+                    }
+                } else if (hit(restartRect, event.x, event.y)) {
+                    if (gameOver) restart() else if (!lifecyclePaused) {
                         running = !running
                         lastDrop = System.currentTimeMillis()
                         invalidate()
                     }
-                } else if (restartRect.contains(event.x, event.y)) restart()
+                }
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -475,7 +518,7 @@ class TetrisView(context: Context) : View(context) {
                     setSpeedFromTouch(event.x)
                     return true
                 }
-                if (downHeld) return true
+                if (downHeld || heldHorizontal != 0) return true
                 if (!running || lifecyclePaused || gameOver) return true
                 val dx = event.x - touchStartX
                 val dy = event.y - touchStartY
@@ -493,11 +536,12 @@ class TetrisView(context: Context) : View(context) {
                 }
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
                 if (downHeld) {
                     downHeld = false
                     lastDrop = System.currentTimeMillis()
                 }
+                heldHorizontal = 0
                 draggingSpeed = false
                 performClick()
                 return true
