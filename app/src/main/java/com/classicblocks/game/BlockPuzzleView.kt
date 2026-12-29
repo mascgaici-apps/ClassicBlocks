@@ -126,12 +126,15 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             restartRect.set(trayX + trayW * .54f, h - 42f * d, trayX + trayW, h - 8f * d)
             continueRect.set(trayX, h - 82f * d, trayX + trayW, h - 48f * d)
         } else {
-            cell = min((w - 24f * d) / 10f, (h * .56f) / 10f).coerceAtLeast(8f * d)
+            cell = min((w - 24f * d) / 10f, (h * .43f) / 10f).coerceAtLeast(8f * d)
             val size = cell * 10f
-            boardRect = RectF((w - size) / 2f, topInfo, (w + size) / 2f, topInfo + size)
-            val trayTop = boardRect.bottom + 25f * d
-            val trayH = max(54f * d, h - trayTop - 65f * d)
-            for (i in 0..2) trayRects[i] = RectF(10f * d + i * (w - 20f * d) / 3f, trayTop, 10f * d + (i + 1) * (w - 20f * d) / 3f - 7f * d, trayTop + trayH)
+            // Keep the playfield around the vertical center on the inner portrait display.
+            val boardTop = ((h - size) / 2f - 8f * d).coerceAtLeast(70f * d)
+            boardRect = RectF((w - size) / 2f, boardTop, (w + size) / 2f, boardTop + size)
+            val trayTop = boardRect.bottom + 14f * d
+            val trayBottom = h - 88f * d
+            val trayH = max(48f * d, trayBottom - trayTop)
+            for (i in 0..2) trayRects[i] = RectF(8f * d + i * (w - 16f * d) / 3f, trayTop, 8f * d + (i + 1) * (w - 16f * d) / 3f - 4f * d, trayTop + trayH)
             homeRect.set(w * .18f, h - 43f * d, w * .47f, h - 9f * d)
             restartRect.set(w * .53f, h - 43f * d, w * .82f, h - 9f * d)
             continueRect.set(w * .2f, h - 82f * d, w * .8f, h - 48f * d)
@@ -152,20 +155,21 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         for (r in 0..9) for (c in 0..9) {
             val x = boardRect.left + c * cell; val y = boardRect.top + r * cell
             val rect = RectF(x + gap/2, y + gap/2, x + cell - gap/2, y + cell - gap/2)
-            paint.color = if (board[r][c]) Color.rgb(205,205,205) else Color.rgb(48,48,48)
-            canvas.drawRoundRect(rect, 3f*d, 3f*d, paint)
-            if (board[r][c]) { paint.color = Color.rgb(235,235,235); paint.style = Paint.Style.STROKE; paint.strokeWidth = 1f*d; canvas.drawRoundRect(rect,3f*d,3f*d,paint); paint.style=Paint.Style.FILL }
+            if (board[r][c]) drawBlockCell(canvas, rect, false)
+            else { paint.color = Color.rgb(48,48,48); canvas.drawRoundRect(rect, 3f*d, 3f*d, paint) }
         }
 
         for (i in 0..2) {
             val box = trayRects[i]
-            paint.color = if (selected == i) Color.rgb(65,65,65) else Color.rgb(18,18,18)
-            canvas.drawRoundRect(box, 8f*d, 8f*d, paint)
-            paint.color = if (selected == i) Color.LTGRAY else Color.DKGRAY
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.2f*d; canvas.drawRoundRect(box,8f*d,8f*d,paint); paint.style=Paint.Style.FILL
             val piece = pieces[i] ?: continue
             if (dragging && selected == i) continue
-            drawPiece(canvas, piece, box, false)
+            // Three free-floating previews: no enclosing cards or frames.
+            drawPiece(canvas, piece, box, false, selected == i)
+            if (selected == i && !dragging) {
+                paint.color = Color.LTGRAY
+                val markerY = box.bottom - 2f*d
+                canvas.drawRect(box.centerX() - 9f*d, markerY, box.centerX() + 9f*d, markerY + 2f*d, paint)
+            }
         }
 
         if (dragging && selected >= 0) {
@@ -174,7 +178,10 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                 val (rows, cols) = dims(p)
                 val unit = min(cell * .78f, 27f*d)
                 val left = dragX - cols*unit/2f; val top = dragY - rows*unit/2f
-                p.cells.forEach { (r,c) -> val rect=RectF(left+c*unit+1f*d,top+r*unit+1f*d,left+(c+1)*unit-1f*d,top+(r+1)*unit-1f*d); paint.color=Color.LTGRAY; canvas.drawRoundRect(rect,4f*d,4f*d,paint) }
+                p.cells.forEach { (r,c) ->
+                    val rect=RectF(left+c*unit+1f*d,top+r*unit+1f*d,left+(c+1)*unit-1f*d,top+(r+1)*unit-1f*d)
+                    drawBlockCell(canvas, rect, true)
+                }
             }
         }
         drawButton(canvas, homeRect, "返回")
@@ -190,15 +197,34 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         }
     }
 
-    private fun drawPiece(canvas: Canvas, piece: Piece, box: RectF, ghost: Boolean) {
+    private fun drawPiece(canvas: Canvas, piece: Piece, box: RectF, ghost: Boolean, highlighted: Boolean = false) {
         val (rows, cols) = dims(piece)
-        val unit = min(min(box.width()/(cols+1.2f), box.height()/(rows+1.2f)), 27f*d)
+        val unit = min(min(box.width()/(cols+1.0f), box.height()/(rows+1.0f)), 27f*d)
         val totalW=cols*unit; val totalH=rows*unit
         val left=box.centerX()-totalW/2f; val top=box.centerY()-totalH/2f
         piece.cells.forEach { (r,c) ->
             val rect=RectF(left+c*unit+1f*d,top+r*unit+1f*d,left+(c+1)*unit-1f*d,top+(r+1)*unit-1f*d)
-            paint.color=if(ghost) Color.GRAY else Color.LTGRAY; canvas.drawRoundRect(rect,4f*d,4f*d,paint)
+            drawBlockCell(canvas, rect, ghost, highlighted)
         }
+    }
+
+    /** Beveled, nested-square cells give each block the classic handheld/Tetris "回字形" look. */
+    private fun drawBlockCell(canvas: Canvas, rect: RectF, ghost: Boolean, highlighted: Boolean = false) {
+        paint.style = Paint.Style.FILL
+        paint.color = if (ghost) Color.rgb(105,105,105) else Color.rgb(150,150,150)
+        canvas.drawRect(rect, paint)
+        val inset = max(1f*d, rect.width()*.12f)
+        val inner = RectF(rect.left+inset, rect.top+inset, rect.right-inset, rect.bottom-inset)
+        paint.color = if (ghost) Color.rgb(145,145,145) else if (highlighted) Color.rgb(235,235,235) else Color.rgb(205,205,205)
+        canvas.drawRect(inner, paint)
+        paint.color = if (ghost) Color.LTGRAY else Color.WHITE
+        paint.strokeWidth = max(1f*d, rect.width()*.045f)
+        canvas.drawLine(inner.left, inner.top, inner.right, inner.top, paint)
+        canvas.drawLine(inner.left, inner.top, inner.left, inner.bottom, paint)
+        paint.color = Color.rgb(75,75,75)
+        canvas.drawLine(inner.left, inner.bottom, inner.right, inner.bottom, paint)
+        canvas.drawLine(inner.right, inner.top, inner.right, inner.bottom, paint)
+        paint.style = Paint.Style.FILL
     }
 
     private fun drawButton(canvas: Canvas, rect: RectF, label: String) {
@@ -212,6 +238,16 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         if (!boardRect.contains(x,y)) return null
         val c=floor((x-boardRect.left)/cell).toInt();val r=floor((y-boardRect.top)/cell).toInt()
         return if(r in 0..9&&c in 0..9) r to c else null
+    }
+
+    // Convert the finger's target cell into a legal top-left origin. Clamp by the
+    // complete piece dimensions, not by the board's last cell, so edge placements
+    // that genuinely fit are never rejected just because the shape is wider/taller.
+    private fun placementOrigin(piece: Piece, target: Pair<Int,Int>): Pair<Int,Int> {
+        val (rows, cols) = dims(piece)
+        val row = (target.first - rows/2).coerceIn(0, 10-rows)
+        val col = (target.second - cols/2).coerceIn(0, 10-cols)
+        return row to col
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -239,18 +275,15 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                     val cellPos=boardCell(event.x,event.y)
                     if(cellPos!=null) {
                         val p=pieces[selected]!!
-                        val (rows,cols)=dims(p)
-                        val offsetC=cols/2;val offsetR=rows/2
-                        val row=(cellPos.first-offsetR).coerceIn(0,9)
-                        val col=(cellPos.second-offsetC).coerceIn(0,9)
+                        val (row,col)=placementOrigin(p,cellPos)
                         if(fits(p,row,col)) place(selected,row,col)
                     } else if(!trayRects[selected].contains(event.x,event.y)) { selected=-1 }
                 } else {
                     trayRects.forEachIndexed { i,r -> if(r.contains(event.x,event.y)&&pieces[i]!=null) selected=i }
                     val pos=boardCell(event.x,event.y)
                     if(pos!=null&&selected>=0) {
-                        val p=pieces[selected]!!;val (rows,cols)=dims(p)
-                        val row=(pos.first-rows/2).coerceIn(0,9);val col=(pos.second-cols/2).coerceIn(0,9)
+                        val p=pieces[selected]!!
+                        val (row,col)=placementOrigin(p,pos)
                         if(fits(p,row,col)) place(selected,row,col)
                     }
                 }
