@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import kotlin.math.roundToInt
 
 class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
  private val n=15; private val board=Array(n){IntArray(n)}
@@ -20,14 +21,14 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
   val w=width.toFloat();val h=height.toFloat();val u=minOf(w,h);val cover=w/h in .78f..1.22f
   p.color=fg;p.textAlign=Paint.Align.CENTER;p.typeface=android.graphics.Typeface.create("monospace",android.graphics.Typeface.BOLD)
   p.textSize=(u*.055f).coerceIn(18f,30f);c.drawText("五 子 棋",w/2,h*.065f,p)
-  val side=if(cover) minOf(w*.79f,h*.72f) else minOf(w*.88f,h*.49f)
-  val top=if(cover) h*.14f else h*.15f;val left=(w-side)/2;boardRect=RectF(left,top,left+side,top+side)
+  val side=if(cover) minOf(w*.72f,h*.58f) else minOf(w*.88f,h*.49f)
+  val top=if(cover) h*.12f else h*.15f;val left=(w-side)/2;boardRect=RectF(left,top,left+side,top+side)
   drawBoard(c,side)
   val statusY=boardRect.bottom+u*.055f
   p.color=fg;p.textSize=(u*.033f).coerceIn(12f,18f)
   c.drawText(when{winner==1->"黑棋胜利";winner==2->"白棋胜利";isDraw->"平局";player==1->"黑棋回合";else->"白棋回合"},w/2,statusY,p)
   p.color=Color.GRAY;p.textSize=(u*.024f).coerceIn(10f,14f);c.drawText("已落子 "+moves.size+" 手",w/2,statusY+u*.035f,p)
-  val y=if(cover)h*.88f else h*.80f;val bw=w*.25f;val bh=(u*.105f).coerceIn(36f,54f);val gap=w*.035f
+  val y=if(cover)h*.83f else minOf(h*.88f,boardRect.bottom+u*.13f);val bw=w*.25f;val bh=(u*.105f).coerceIn(36f,54f);val gap=w*.035f
   undo=RectF(w/2-1.5f*bw-gap,y,w/2-.5f*bw-gap,y+bh)
   fresh=RectF(w/2-.5f*bw,y,w/2+.5f*bw,y+bh)
   menu=RectF(w/2+.5f*bw+gap,y,w/2+1.5f*bw+gap,y+bh)
@@ -62,7 +63,7 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
   p.color=Color.BLACK;p.style=Paint.Style.FILL;c.drawRoundRect(panel,14f,14f,p)
   p.color=fg;p.style=Paint.Style.STROKE;p.strokeWidth=2f;c.drawRoundRect(panel,14f,14f,p);p.style=Paint.Style.FILL
   p.textAlign=Paint.Align.CENTER;p.textSize=(u*.05f).coerceIn(18f,26f);c.drawText("五子棋设置",w/2,panel.top+panel.height()*.22f,p)
-  p.textSize=(u*.028f).coerceIn(11f,15f);c.drawText("标准 15 × 15 棋盘 · 黑棋先手 · 五子连珠获胜",w/2,panel.top+panel.height()*.42f,p)
+  p.textSize=(u*.028f).coerceIn(11f,15f);c.drawText("双人轮流落子 · 标准 15 × 15 棋盘 · 黑棋先手 · 五子连珠获胜",w/2,panel.top+panel.height()*.42f,p)
   val bw=panel.width()*.36f;val bh=panel.height()*.19f;val y=panel.top+panel.height()*.62f
   home=RectF(w/2-bw-8f,y,w/2-8f,y+bh);restart=RectF(w/2+8f,y,w/2+bw+8f,y+bh)
   close=RectF(w*.75f,panel.top+8f,w*.88f,panel.top+panel.height()*.16f)
@@ -90,7 +91,7 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
   if(e.action!=MotionEvent.ACTION_UP)return true
   if(settings){when{home.contains(e.x,e.y)->onHome();restart.contains(e.x,e.y)->newGame();close.contains(e.x,e.y)->{settings=false;invalidate()}};return true}
   when{undo.contains(e.x,e.y)->undoMove();fresh.contains(e.x,e.y)->newGame();menu.contains(e.x,e.y)->{settings=true;invalidate()}
-   boardRect.contains(e.x,e.y)->{val step=boardRect.width()/(n-1);val col=((e.x-boardRect.left-step*.5f)/step).toInt().coerceIn(0,n-1);val row=((e.y-boardRect.top-step*.5f)/step).toInt().coerceIn(0,n-1);place(row,col)}}
+   boardRect.contains(e.x,e.y)->{val step=boardRect.width()/(n-1);val col=((e.x-boardRect.left-step*.5f)/step).roundToInt().coerceIn(0,n-1);val row=((e.y-boardRect.top-step*.5f)/step).roundToInt().coerceIn(0,n-1);place(row,col)}}
   return true
  }
 }
