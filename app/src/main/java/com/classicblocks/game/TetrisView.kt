@@ -356,7 +356,7 @@ class TetrisView(context: Context) : View(context) {
         val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
         val defaultBoardCenter = .5f
         val boardCenterX = (prefs.getFloat("cover_board_x", defaultBoardCenter) * w)
-            .coerceIn(boardWidth / 2f + w * .23f, w - boardWidth / 2f - w * .23f)
+            .coerceIn(boardWidth / 2f + w * .02f, w - boardWidth / 2f - w * .02f)
         boardLeft = boardCenterX - boardWidth / 2f
         boardTop = h * .145f
         boardDragRect = RectF(boardLeft, boardTop, boardLeft + boardWidth, boardTop + boardHeight)
@@ -849,7 +849,7 @@ class TetrisView(context: Context) : View(context) {
                 if (customControlEdit && draggingControl>=0) {
                     if (draggingControl == 13) {
                         val half = boardWidth / 2f
-                        val centerX = (event.x - dragOffsetX).coerceIn(half + width * .23f, width - half - width * .23f)
+                        val centerX = (event.x - dragOffsetX).coerceIn(half + width * .02f, width - half - width * .02f)
                         context.getSharedPreferences("game", Context.MODE_PRIVATE).edit()
                             .putFloat("cover_board_x", centerX / width.coerceAtLeast(1)).apply()
                     } else saveControlCenter(draggingControl,event.x-dragOffsetX,event.y-dragOffsetY)
