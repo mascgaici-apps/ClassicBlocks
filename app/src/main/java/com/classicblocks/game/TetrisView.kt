@@ -606,6 +606,8 @@ class TetrisView(context: Context) : View(context) {
                         lastDrop = System.currentTimeMillis()
                         invalidate()
                     }
+                } else if (hit(selectRect, event.x, event.y)) {
+                    restart()
                 }
                 return true
             }
