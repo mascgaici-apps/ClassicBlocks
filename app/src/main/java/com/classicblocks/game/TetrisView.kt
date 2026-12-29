@@ -66,6 +66,13 @@ class TetrisView(context: Context) : View(context) {
     private var settingsCloseRect = RectF()
     private var settingsRestartRect = RectF()
     private var sideToggleRect = RectF()
+    private var layoutModeRect = RectF()
+    private var controlEditDoneRect = RectF()
+    private var controlDragRects = Array(5) { RectF() }
+    private var draggingControl = -1
+    private var dragOffsetX = 0f
+    private var dragOffsetY = 0f
+    private var customControlEdit = false
     private var difficultyRects = Array(3) { RectF() }
     private var controlsOnLeft = context.getSharedPreferences("game", Context.MODE_PRIVATE).getBoolean("controls_left", false)
     private var difficulty = context.getSharedPreferences("game", Context.MODE_PRIVATE).getInt("difficulty", 1).coerceIn(0, 2)
@@ -248,7 +255,7 @@ class TetrisView(context: Context) : View(context) {
 
     private fun drawSettingsPanel(canvas: Canvas, w: Float, h: Float) {
         val pw = w * .72f
-        val ph = h * .42f
+        val ph = h * .48f
         settingsPanelRect = RectF((w-pw)/2f, (h-ph)/2f, (w+pw)/2f, (h+ph)/2f)
         paint.color = black
         paint.style = Paint.Style.FILL
@@ -277,15 +284,33 @@ class TetrisView(context: Context) : View(context) {
         text(canvas,"速度 $speed / 10",settingsPanelRect.centerX(),settingsPanelRect.top+ph*.55f,ts*.68f,Paint.Align.CENTER)
         speedRect=RectF(settingsPanelRect.left+pw*.14f,settingsPanelRect.top+ph*.62f,settingsPanelRect.right-pw*.14f,settingsPanelRect.top+ph*.68f)
         drawSpeedSlider(canvas,speedRect,ts*.8f)
-        val by=settingsPanelRect.top+ph*.77f
-        val bh=ph*.15f
-        val bw=pw*.27f
-        sideToggleRect=RectF(settingsPanelRect.left+pw*.06f,by,settingsPanelRect.left+pw*.06f+bw,by+bh)
-        settingsRestartRect=RectF(settingsPanelRect.centerX()-bw/2f,by,settingsPanelRect.centerX()+bw/2f,by+bh)
-        settingsCloseRect=RectF(settingsPanelRect.right-pw*.06f-bw,by,settingsPanelRect.right-pw*.06f,by+bh)
-        button(canvas,sideToggleRect,if (controlsOnLeft) "按键：左" else "按键：右",ts*.54f)
-        button(canvas,settingsRestartRect,"重新开始",ts*.54f)
-        button(canvas,settingsCloseRect,"关闭",ts*.54f)
+        val by=settingsPanelRect.top+ph*.79f
+        val bh=ph*.14f
+        val bw=pw*.215f
+        val bg=pw*.025f
+        sideToggleRect=RectF(settingsPanelRect.left+pw*.025f,by,settingsPanelRect.left+pw*.025f+bw,by+bh)
+        layoutModeRect=RectF(sideToggleRect.right+bg,by,sideToggleRect.right+bg+bw,by+bh)
+        settingsRestartRect=RectF(layoutModeRect.right+bg,by,layoutModeRect.right+bg+bw,by+bh)
+        settingsCloseRect=RectF(settingsPanelRect.right-pw*.025f-bw,by,settingsPanelRect.right-pw*.025f,by+bh)
+        button(canvas,sideToggleRect,if (controlsOnLeft) "按键左侧" else "按键右侧",ts*.48f)
+        button(canvas,layoutModeRect,"自由摆放",ts*.48f)
+        button(canvas,settingsRestartRect,"恢复默认",ts*.48f)
+        button(canvas,settingsCloseRect,"关闭",ts*.48f)
+    }
+
+    private fun controlCenter(index: Int, w: Float, h: Float, defaultX: Float, defaultY: Float): Pair<Float, Float> {
+        val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
+        val x = prefs.getFloat("control_x_$index", defaultX)
+        val y = prefs.getFloat("control_y_$index", defaultY)
+        return Pair(w * x, h * y)
+    }
+
+    private fun saveControlCenter(index: Int, x: Float, y: Float) {
+        val w = width.toFloat().coerceAtLeast(1f)
+        val h = height.toFloat().coerceAtLeast(1f)
+        val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
+        prefs.edit().putFloat("control_x_$index",(x/w).coerceIn(.08f,.92f))
+            .putFloat("control_y_$index",(y/h).coerceIn(.66f,.94f)).apply()
     }
 
     private fun setSpeedFromTouch(x: Float) {
@@ -415,7 +440,7 @@ class TetrisView(context: Context) : View(context) {
         val sideX = boardLeft + boardWidth + w * .055f
         val sideSize = (unit * .033f).coerceIn(10f, 17f)
         lcdText(canvas, "NEXT", sideX, h * .165f, sideSize)
-        val miniCell = cell * .19f
+        val miniCell = cell * .48f
         val minX = shapes[nextType].minOf { it[0] }
         val minY = shapes[nextType].minOf { it[1] }
         shapes[nextType].forEach {
@@ -433,8 +458,8 @@ class TetrisView(context: Context) : View(context) {
 
         // Large, separated physical controls: cross-shaped D-pad + two round keys.
         val key = (w * .17f).coerceIn(70f, 205f)
-        val dX = w * .275f
-        val dY = h * .785f
+        val dX = controlCenter(0, w, h, .275f, .785f).first
+        val dY = controlCenter(0, w, h, .275f, .785f).second
         val arm = key * .78f
         val stem = key * .72f
         upRect = RectF(dX - stem / 2f, dY - arm * 1.55f, dX + stem / 2f, dY - stem * .40f)
@@ -442,15 +467,20 @@ class TetrisView(context: Context) : View(context) {
         leftRect = RectF(dX - arm * 1.55f, dY - stem / 2f, dX - stem * .40f, dY + stem / 2f)
         rightRect = RectF(dX + stem * .40f, dY - stem / 2f, dX + arm * 1.55f, dY + stem / 2f)
         drawDpad(canvas, dX, dY, key)
+        controlDragRects[0] = RectF(dX-arm*1.65f,dY-arm*1.65f,dX+arm*1.65f,dY+arm*1.65f)
 
-        val actionY = h * .785f
         val actionR = (key * .56f).coerceIn(42f, 92f)
-        val aX = w * .715f
-        val bX = w * .855f
+        val aCenter = controlCenter(1, w, h, .715f, .785f)
+        val bCenter = controlCenter(2, w, h, .855f, .785f)
+        val aX = aCenter.first
+        val bX = bCenter.first
+        val actionY = aCenter.second
         rotateRect = RectF(aX - actionR, actionY - actionR, aX + actionR, actionY + actionR)
         pauseRect = RectF(bX - actionR, actionY - actionR, bX + actionR, actionY + actionR)
         drawRoundKey(canvas, rotateRect, "A", actionR)
         drawRoundKey(canvas, pauseRect, "B", actionR)
+        controlDragRects[1] = RectF(aX-actionR*1.2f,actionY-actionR*1.2f,aX+actionR*1.2f,actionY+actionR*1.2f)
+        controlDragRects[2] = RectF(bX-actionR*1.2f,actionY-actionR*1.2f,bX+actionR*1.2f,actionY+actionR*1.2f)
         text(canvas, "旋转", rotateRect.centerX(), rotateRect.bottom + key * .38f,
             key * .19f, Paint.Align.CENTER)
         text(canvas, "快速落下", pauseRect.centerX(), pauseRect.bottom + key * .38f,
@@ -459,13 +489,27 @@ class TetrisView(context: Context) : View(context) {
         // SELECT and START are separate small hardware buttons, never combined.
         val smallW = key * .82f
         val smallH = key * .34f
-        selectRect = RectF(w * .37f - smallW / 2f, h * .895f - smallH / 2f,
-            w * .37f + smallW / 2f, h * .895f + smallH / 2f)
-        restartRect = RectF(w * .63f - smallW / 2f, h * .895f - smallH / 2f,
-            w * .63f + smallW / 2f, h * .895f + smallH / 2f)
+        val menuCenter = controlCenter(3, w, h, .37f, .895f)
+        val startCenter = controlCenter(4, w, h, .63f, .895f)
+        selectRect = RectF(menuCenter.first-smallW/2f,menuCenter.second-smallH/2f,
+            menuCenter.first+smallW/2f,menuCenter.second+smallH/2f)
+        restartRect = RectF(startCenter.first-smallW/2f,startCenter.second-smallH/2f,
+            startCenter.first+smallW/2f,startCenter.second+smallH/2f)
+        controlDragRects[3] = RectF(selectRect)
+        controlDragRects[4] = RectF(restartRect)
         drawSmallKey(canvas, selectRect, "MENU")
         menuRect = selectRect
         drawSmallKey(canvas, restartRect, "START")
+        if (customControlEdit) {
+            paint.color = gray
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f
+            controlDragRects.forEach { canvas.drawRoundRect(it, 10f, 10f, paint) }
+            paint.style = Paint.Style.FILL
+            controlEditDoneRect = RectF(w*.76f,h*.025f,w*.95f,h*.085f)
+            button(canvas,controlEditDoneRect,"完成",titleSize*.55f)
+            text(canvas,"按住按键拖动调整位置",w*.5f,h*.105f,titleSize*.42f,Paint.Align.CENTER)
+        }
 
         // Speed is a tactile-style slider at the bottom edge.
         lcdText(canvas, "速度", w * .16f, h * .963f, key * .20f)
@@ -684,12 +728,35 @@ class TetrisView(context: Context) : View(context) {
                         sideToggleRect.contains(event.x,event.y) -> {
                             controlsOnLeft=!controlsOnLeft
                             context.getSharedPreferences("game",Context.MODE_PRIVATE).edit().putBoolean("controls_left",controlsOnLeft).apply()
-                            settingsOpen=false
                             invalidate()
                         }
-                        settingsRestartRect.contains(event.x,event.y) -> { settingsOpen=false; restart() }
+                        layoutModeRect.contains(event.x,event.y) -> {
+                            settingsOpen=false
+                            customControlEdit=true
+                            invalidate()
+                        }
+                        settingsRestartRect.contains(event.x,event.y) -> {
+                            val editor=context.getSharedPreferences("game",Context.MODE_PRIVATE).edit()
+                            for(i in 0..4){ editor.remove("control_x_$i"); editor.remove("control_y_$i") }
+                            editor.apply()
+                            invalidate()
+                        }
                         settingsCloseRect.contains(event.x,event.y) -> { settingsOpen=false; invalidate() }
                         else -> { settingsOpen=false; invalidate() }
+                    }
+                } else if (customControlEdit) {
+                    if (controlEditDoneRect.contains(event.x,event.y)) {
+                        customControlEdit=false
+                        invalidate()
+                    } else {
+                        draggingControl=controlDragRects.indexOfFirst { it.contains(event.x,event.y) }
+                        if(draggingControl>=0){
+                            val center=controlCenter(draggingControl,width.toFloat(),height.toFloat(),
+                                doubleArrayOf(.275,.715,.855,.37,.63)[draggingControl].toFloat(),
+                                doubleArrayOf(.785,.785,.785,.895,.895)[draggingControl].toFloat())
+                            dragOffsetX=event.x-center.first
+                            dragOffsetY=event.y-center.second
+                        }
                     }
                 } else if (boardLeft<=event.x && event.x<=boardLeft+boardWidth && boardTop<=event.y && event.y<=boardTop+boardHeight) {
                     boardTouchActive=true
@@ -743,6 +810,11 @@ class TetrisView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (customControlEdit && draggingControl>=0) {
+                    saveControlCenter(draggingControl,event.x-dragOffsetX,event.y-dragOffsetY)
+                    invalidate()
+                    return true
+                }
                 if (draggingSpeed) {
                     setSpeedFromTouch(event.x)
                     return true
@@ -784,6 +856,7 @@ class TetrisView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
+                draggingControl=-1
                 if (boardTouchActive) {
                     if (event.actionMasked==MotionEvent.ACTION_UP && !boardTouchMoved && boardTouchHitsPiece &&
                         running && !lifecyclePaused && !gameOver) {
