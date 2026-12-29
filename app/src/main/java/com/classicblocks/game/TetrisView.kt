@@ -95,10 +95,28 @@ class TetrisView(context: Context) : View(context) {
     private var touchStartY = 0f
     private var lastMoveAt = 0L
     private var tickerAttached = false
+    private var clearingRows = IntArray(0)
+    private var lineClearActive = false
+    private var lineClearFlashOn = false
+    private var lineClearPhase = 0
+
+    private val lineClearAnimator = object : Runnable {
+        override fun run() {
+            if (!lineClearActive) return
+            lineClearPhase++
+            if (lineClearPhase >= 4) {
+                completeLineClear()
+            } else {
+                lineClearFlashOn = lineClearPhase % 2 == 0
+                invalidate()
+                handler.postDelayed(this, 85L)
+            }
+        }
+    }
 
     private val ticker = object : Runnable {
         override fun run() {
-            if (running && !lifecyclePaused && !gameOver) {
+            if (running && !lifecyclePaused && !gameOver && !lineClearActive) {
                 val baseInterval = (1200L - (speed - 1) * 100L).coerceAtLeast(300L)
                 val factor = doubleArrayOf(1.35, 1.0, 0.72)[difficulty]
                 val interval = (baseInterval * factor).toLong().coerceAtLeast(180L)
@@ -177,15 +195,39 @@ class TetrisView(context: Context) : View(context) {
             val y = current.y + c[1]
             if (y in 0 until rows && x in 0 until cols) board[y][x] = current.type + 1
         }
-        var cleared = 0
-        var r = rows - 1
-        while (r >= 0) {
-            if (board[r].all { it != 0 }) {
-                for (y in r downTo 1) board[y] = board[y - 1].copyOf()
-                board[0] = IntArray(cols)
-                cleared++
-            } else r--
+        val fullRows = (0 until rows).filter { row -> board[row].all { it != 0 } }
+        if (fullRows.isNotEmpty()) {
+            startLineClear(fullRows)
+        } else {
+            finishLockedPiece(0)
         }
+    }
+
+    private fun startLineClear(fullRows: List<Int>) {
+        handler.removeCallbacks(lineClearAnimator)
+        clearingRows = fullRows.toIntArray()
+        lineClearActive = true
+        lineClearFlashOn = true
+        lineClearPhase = 0
+        invalidate()
+        handler.postDelayed(lineClearAnimator, 85L)
+    }
+
+    private fun completeLineClear() {
+        val removed = clearingRows.toSet()
+        val remaining = (0 until rows).filter { it !in removed }.map { board[it].copyOf() }
+        for (row in 0 until rows) board[row] = IntArray(cols)
+        val firstRow = rows - remaining.size
+        remaining.forEachIndexed { index, data -> board[firstRow + index] = data }
+        val cleared = clearingRows.size
+        clearingRows = IntArray(0)
+        lineClearActive = false
+        lineClearFlashOn = false
+        finishLockedPiece(cleared)
+        invalidate()
+    }
+
+    private fun finishLockedPiece(cleared: Int) {
         if (cleared > 0) {
             score += intArrayOf(0, 100, 300, 500, 800)[cleared.coerceAtMost(4)]
             lines += cleared
@@ -581,20 +623,23 @@ class TetrisView(context: Context) : View(context) {
         drawDpad(canvas, dX, dY, key)
         controlDragRects[0] = RectF(dX-arm*1.65f,dY-arm*1.65f,dX+arm*1.65f,dY+arm*1.65f)
 
-        val actionR = (keyBase * .56f).coerceIn(42f, 92f)
-        val aCenter = controlCenter(1, w, h, .715f, .785f)
-        val bCenter = controlCenter(2, w, h, .855f, .785f)
+        // A and B are independent hardware keys with separate centers and scales.
+        // Keep a visible gap between them so their touch targets never merge.
+        val actionR = (keyBase * .48f).coerceIn(34f, 82f)
+        val aCenter = controlCenter(1, w, h, .68f, .785f)
+        val bCenter = controlCenter(2, w, h, .88f, .785f)
         val actionRA = actionR * controlScale(1)
         val actionRB = actionR * controlScale(2)
         val aX = aCenter.first
         val bX = bCenter.first
-        val actionY = aCenter.second
-        rotateRect = RectF(aX - actionRA, actionY - actionRA, aX + actionRA, actionY + actionRA)
-        pauseRect = RectF(bX - actionRB, actionY - actionRB, bX + actionRB, actionY + actionRB)
+        val actionYA = aCenter.second
+        val actionYB = bCenter.second
+        rotateRect = RectF(aX - actionRA, actionYA - actionRA, aX + actionRA, actionYA + actionRA)
+        pauseRect = RectF(bX - actionRB, actionYB - actionRB, bX + actionRB, actionYB + actionRB)
         drawRoundKey(canvas, rotateRect, "A", actionRA)
         drawRoundKey(canvas, pauseRect, "B", actionRB)
-        controlDragRects[1] = RectF(aX-actionRA*1.2f,actionY-actionRA*1.2f,aX+actionRA*1.2f,actionY+actionRA*1.2f)
-        controlDragRects[2] = RectF(bX-actionRB*1.2f,actionY-actionRB*1.2f,bX+actionRB*1.2f,actionY+actionRB*1.2f)
+        controlDragRects[1] = RectF(aX-actionRA*1.2f,actionYA-actionRA*1.2f,aX+actionRA*1.2f,actionYA+actionRA*1.2f)
+        controlDragRects[2] = RectF(bX-actionRB*1.2f,actionYB-actionRB*1.2f,bX+actionRB*1.2f,actionYB+actionRB*1.2f)
         text(canvas, "旋转", rotateRect.centerX(), rotateRect.bottom + key * .38f,
             key * .19f, Paint.Align.CENTER)
         text(canvas, "快速落下", pauseRect.centerX(), pauseRect.bottom + key * .38f,
@@ -749,6 +794,14 @@ class TetrisView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         for (r in 0 until rows) for (c in 0 until cols) if (board[r][c] != 0) drawBlock(canvas, c, r)
         current.cells.forEach { drawBlock(canvas, current.x + it[0], current.y + it[1]) }
+        if (lineClearActive && lineClearFlashOn) {
+            paint.color = Color.WHITE
+            paint.style = Paint.Style.FILL
+            clearingRows.forEach { row ->
+                val top = boardTop + row * cell
+                canvas.drawRect(boardLeft, top, boardLeft + boardWidth, top + cell, paint)
+            }
+        }
     }
 
     private fun drawSpeedSlider(canvas: Canvas, rect: RectF, buttonSize: Float) {
@@ -833,6 +886,7 @@ class TetrisView(context: Context) : View(context) {
                 touchStartX = event.x
                 touchStartY = event.y
                 lastMoveAt = 0L
+                if (lineClearActive && !settingsOpen && !customControlEdit) return true
                 if (settingsOpen) {
                     when {
                         speedRect.contains(event.x,event.y) -> { draggingSpeed=true; setSpeedFromTouch(event.x) }
