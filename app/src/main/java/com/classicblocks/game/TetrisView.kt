@@ -71,6 +71,7 @@ class TetrisView(context: Context) : View(context) {
     private var difficulty = context.getSharedPreferences("game", Context.MODE_PRIVATE).getInt("difficulty", 1).coerceIn(0, 2)
     private var boardTouchActive = false
     private var boardTouchMoved = false
+    private var boardTouchHitsPiece = false
     private var downHeld = false
     private var heldHorizontal = 0
     private var horizontalPressedAt = 0L
@@ -693,6 +694,11 @@ class TetrisView(context: Context) : View(context) {
                 } else if (boardLeft<=event.x && event.x<=boardLeft+boardWidth && boardTop<=event.y && event.y<=boardTop+boardHeight) {
                     boardTouchActive=true
                     boardTouchMoved=false
+                    val touchedCol=((event.x-boardLeft)/cell).toInt()
+                    val touchedRow=((event.y-boardTop)/cell).toInt()
+                    boardTouchHitsPiece=current.cells.any {
+                        current.x+it[0]==touchedCol && current.y+it[1]==touchedRow
+                    }
                 } else if (speedRect.contains(event.x, event.y)) {
                     draggingSpeed = true
                     setSpeedFromTouch(event.x)
@@ -779,11 +785,13 @@ class TetrisView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
                 if (boardTouchActive) {
-                    if (event.actionMasked==MotionEvent.ACTION_UP && !boardTouchMoved && running && !lifecyclePaused && !gameOver) {
+                    if (event.actionMasked==MotionEvent.ACTION_UP && !boardTouchMoved && boardTouchHitsPiece &&
+                        running && !lifecyclePaused && !gameOver) {
                         rotate()
                         invalidate()
                     }
                     boardTouchActive=false
+                    boardTouchHitsPiece=false
                 }
                 if (downHeld) {
                     downHeld = false
