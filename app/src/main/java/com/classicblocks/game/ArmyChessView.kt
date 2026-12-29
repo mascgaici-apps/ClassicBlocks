@@ -368,7 +368,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         val attacker = board[sr][sc]
         if (attacker == null) { selectedR = -1; selectedC = -1; invalidate(); return }
         if (p != null && p.side == currentSide) {
-            if (p.rank > -1) { selectedR = r; selectedC = c }
+            if (p.rank > 0) { selectedR = r; selectedC = c }
             invalidate(); return
         }
         if (!isLegalMove(sr, sc, r, c, attacker, p)) {
