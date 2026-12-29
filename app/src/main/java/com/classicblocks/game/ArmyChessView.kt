@@ -66,15 +66,30 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
                 val rows = if (side == 0) 0..5 else 6..11
                 val camps = if (side == 0) setOf(1 to 1, 1 to 3, 2 to 2, 3 to 1, 3 to 3)
                     else setOf(8 to 1, 8 to 3, 9 to 2, 10 to 1, 10 to 3)
-                val slots = rows.flatMap { r -> (0..4).map { c -> r to c } }.filter { it !in camps }.shuffled().toMutableList()
-                val pieces = pieceSet(side).shuffled().toMutableList()
-                val flag = pieces.first { it.rank == -1 }; pieces.remove(flag)
-                val hqRow = if (side == 0) 5 else 6
-                val flagCol = listOf(1, 3).random()
-                board[hqRow][flagCol] = flag
+                val slots = rows.flatMap { r -> (0..4).map { c -> r to c } }
+                    .filter { it !in camps }.toMutableList()
+                val hqRow = if (side == 0) 0 else 11
+                val flagCol = listOf(0, 4).random()
+                board[hqRow][flagCol] = pieceSet(side).first { it.rank == -1 }
                 slots.remove(hqRow to flagCol)
-                var i = 0
-                for ((r, c) in slots) if (i < pieces.size) board[r][c] = pieces[i++]
+                val pieces = pieceSet(side).filter { it.rank != -1 }.shuffled().toMutableList()
+                // Mines are placed only in the two rear rows.
+                for (piece in pieces.filter { it.rank == 0 }) {
+                    val rearRows = if (side == 0) setOf(0, 1) else setOf(10, 11)
+                    val eligible = slots.filter { it.first in rearRows }
+                    if (eligible.isNotEmpty()) {
+                        val pos = eligible.random(); board[pos.first][pos.second] = piece; slots.remove(pos)
+                    }
+                }
+                // Bombs are kept off the front row; other pieces fill remaining stations.
+                for (piece in pieces.filter { it.rank != 0 }) {
+                    val frontRow = if (side == 0) 5 else 6
+                    val eligible = if (piece.rank == 1) slots.filter { it.first != frontRow } else slots
+                    val pool = if (eligible.isNotEmpty()) eligible else slots
+                    if (pool.isNotEmpty()) {
+                        val pos = pool.random(); board[pos.first][pos.second] = piece; slots.remove(pos)
+                    }
+                }
             }
             deploy(0); deploy(1)
             status = if (vsAi) "调整红方布阵，电脑已完成布阵" else "调整双方布阵，完成后开始"
@@ -164,7 +179,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
             canvas.drawText("营",x,y+paint.textSize*.35f,paint)
         }
         // Two headquarters per side are the inner two stations of each half.
-        for((r,col) in listOf(5 to 1,5 to 3,6 to 1,6 to 3)) {
+        for((r,col) in listOf(0 to 0,0 to 4,11 to 0,11 to 4)) {
             val x=nodeX(r,col); val y=nodeY(r,col)
             val box=RectF(x-cell*.38f,y-cell*.30f,x+cell*.38f,y+cell*.30f)
             paint.color=Color.rgb(22,22,22); canvas.drawRoundRect(box,3f*density,3f*density,paint)
@@ -182,63 +197,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
             paint.style=Paint.Style.FILL; paint.textSize=(cell*.10f).coerceAtLeast(4f*density)
             paint.color=Color.rgb(180,180,180); canvas.drawText("山",x,y+paint.textSize*.35f,paint)
         }
-        // Three frontline crossings.
-        for(col in listOf(0,2,4)) {
-            val x=(nodeX(5,col)+nodeX(6,col))/2f; val y=(nodeY(5,col)+nodeY(6,col))/2f
-            paint.color=Color.rgb(185,185,185); canvas.drawRect(x-cell*.10f,y-cell*.10f,x+cell*.10f,y+cell*.10f,paint)
-        }
-        for (r in 0..11) for (col in 0..4) {
-            val x = nodeX(r, col); val y = nodeY(r, col)
-            if (col < 4) canvas.drawLine(x, y, nodeX(r, col + 1), nodeY(r, col + 1), paint)
-            if (r < 11) canvas.drawLine(x, y, nodeX(r + 1, col), nodeY(r + 1, col), paint)
-        }
-        // Railway tracks are emphasized with parallel rails.
-        paint.color = Color.rgb(158, 158, 158)
-        paint.strokeWidth = 2.7f * density
-        val railCols = listOf(0, 2, 4)
-        for (col in railCols) {
-            val x1 = nodeX(0, col); val y1 = nodeY(0, col)
-            val x2 = nodeX(11, col); val y2 = nodeY(11, col)
-            if (!landscape) {
-                canvas.drawLine(x1 - 2.2f * density, y1, x2 - 2.2f * density, y2, paint)
-                canvas.drawLine(x1 + 2.2f * density, y1, x2 + 2.2f * density, y2, paint)
-            } else {
-                canvas.drawLine(x1, y1 - 2.2f * density, x2, y2 - 2.2f * density, paint)
-                canvas.drawLine(x1, y1 + 2.2f * density, x2, y2 + 2.2f * density, paint)
-            }
-        }
-        // River boundary.
-        paint.color = Color.rgb(92, 92, 92)
-        paint.strokeWidth = 1.2f * density
-        if (!landscape) {
-            canvas.drawLine(boardLeft - cell * .34f, nodeY(5, 0) + cell * .5f, boardLeft + boardW + cell * .34f, nodeY(5, 0) + cell * .5f, paint)
-            canvas.drawLine(boardLeft - cell * .34f, nodeY(6, 0) + cell * .5f, boardLeft + boardW + cell * .34f, nodeY(6, 0) + cell * .5f, paint)
-        } else {
-            canvas.drawLine(nodeX(5, 0) + cell * .5f, boardTop - cell * .34f, nodeX(5, 0) + cell * .5f, boardTop + boardH + cell * .34f, paint)
-            canvas.drawLine(nodeX(6, 0) + cell * .5f, boardTop - cell * .34f, nodeX(6, 0) + cell * .5f, boardTop + boardH + cell * .34f, paint)
-        }
-        paint.style = Paint.Style.FILL
-        // Camps (safe positions) and headquarters are marked at intersections.
-        val camps = listOf(
-            1 to 1, 1 to 3, 2 to 2, 3 to 1, 3 to 3,
-            8 to 1, 8 to 3, 9 to 2, 10 to 1, 10 to 3
-        )
-        for ((r, col) in camps) {
-            val x = nodeX(r, col); val y = nodeY(r, col)
-            paint.color = Color.rgb(94, 94, 94)
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * density
-            canvas.drawCircle(x, y, cell * .31f, paint)
-            paint.style = Paint.Style.FILL
-        }
-        val hqs = listOf(0 to 0, 0 to 4, 11 to 0, 11 to 4)
-        for ((r, col) in hqs) {
-            val x = nodeX(r, col); val y = nodeY(r, col)
-            paint.color = Color.rgb(178, 178, 178)
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.8f * density
-            canvas.drawRect(x - cell * .34f, y - cell * .34f, x + cell * .34f, y + cell * .34f, paint)
-            paint.style = Paint.Style.FILL
-        }
-        for (r in 0..11) for (col in 0..4) {
+                for (r in 0..11) for (col in 0..4) {
             val x = nodeX(r, col); val y = nodeY(r, col)
             val hit = RectF(x - cell * .46f, y - cell * .46f, x + cell * .46f, y + cell * .46f)
             cellRects[r][col] = hit
@@ -421,7 +380,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
             8 to 1, 8 to 3, 9 to 2, 10 to 1, 10 to 3)
 
     private fun isHeadquarters(r: Int, c: Int): Boolean =
-        (r to c) in setOf(5 to 1, 5 to 3, 6 to 1, 6 to 3)
+        (r to c) in setOf(0 to 0, 0 to 4, 11 to 0, 11 to 4)
 
     // Rail edges follow the three longitudinal railways, four cross-rail rows,
     // and the three permitted crossings of the central boundary.
