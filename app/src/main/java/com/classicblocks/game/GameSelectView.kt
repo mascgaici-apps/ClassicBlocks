@@ -9,8 +9,8 @@ import android.view.View
 
 class GameSelectView(context: Context, private val onSelect: (String) -> Unit) : View(context) {
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
- private val options=listOf("俄罗斯方块","五子棋","贪食蛇","2048")
- private val keys=Array(4){RectF()}
+ private val options=listOf("俄罗斯方块","五子棋","贪食蛇","2048","军棋")
+ private val keys=Array(5){RectF()}
  private val fg=Color.rgb(190,190,190)
  private val dark=Color.rgb(18,18,18)
  private val density=resources.displayMetrics.density
@@ -26,7 +26,7 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
   p.typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD)
   p.textSize=(u*.052f).coerceIn(20f,30f)
   val rowH=48f*density;val gap=12f*density
-  val total=4*rowH+3*gap;val top=(h-total)/2f+u*.035f
+  val total=5*rowH+4*gap;val top=(h-total)/2f+u*.035f
   for(i in options.indices){
    val text=options[i];val tw=p.measureText(text);val rw=tw+34f*density
    val r=RectF((w-rw)/2f,top+i*(rowH+gap),(w+rw)/2f,top+i*(rowH+gap)+rowH)
@@ -42,7 +42,7 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
   c.drawText("选择游戏进入",w/2,h*.91f,p)
  }
  override fun onTouchEvent(e:MotionEvent):Boolean {
-  if(e.action==MotionEvent.ACTION_UP)keys.forEachIndexed{i,r->if(r.contains(e.x,e.y)){onSelect(listOf("tetris","gomoku","snake","2048")[i]);return true}}
+  if(e.action==MotionEvent.ACTION_UP)keys.forEachIndexed{i,r->if(r.contains(e.x,e.y)){onSelect(listOf("tetris","gomoku","snake","2048","army")[i]);return true}}
   return true
  }
 }
