@@ -56,6 +56,8 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
     }
 
     private fun newGame() {
+        handler.removeCallbacksAndMessages(null)
+        aiThinking = false
         for (r in 0..11) for (c in 0..4) board[r][c] = null
         selectedR = -1; selectedC = -1; currentSide = 1; setup = mode == Mode.DEPLOY
         gameOver = false; winner = -1; settingsOpen = false
@@ -252,14 +254,14 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
 
     private fun drawSettings(canvas: Canvas, w: Float, h: Float) {
         paint.color = 0xE8000000.toInt(); canvas.drawRect(0f, 0f, w, h, paint)
-        val box = RectF(w * .08f, h * .23f, w * .92f, h * .77f)
+        val box = RectF(w * .08f, h * .12f, w * .92f, h * .88f)
         paint.color = Color.rgb(26, 26, 26); canvas.drawRoundRect(box, 12f * density, 12f * density, paint)
         paint.color = Color.WHITE; paint.textSize = 20f * density; paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
         canvas.drawText("军棋设置", w / 2f, box.top + 38f * density, paint)
         val options = listOf("布阵军棋（默认）", "翻棋暗棋", if (vsAi) "对战方式：人机（点击切换）" else "对战方式：双人（点击切换）", "难度：${listOf("简单","普通","困难")[difficulty]}（点击切换）", "关闭")
         val ids = listOf("mode_deploy", "mode_dark", "toggle_ai", "difficulty", "close_settings")
         for (i in options.indices) {
-            val r = RectF(box.left + 18f * density, box.top + 50f * density + i * 43f * density, box.right - 18f * density, box.top + 86f * density + i * 43f * density)
+            val r = RectF(box.left + 18f * density, box.top + 42f * density + i * 38f * density, box.right - 18f * density, box.top + 74f * density + i * 38f * density)
             buttonRects[ids[i]] = r
             paint.color = if ((i == 0 && mode == Mode.DEPLOY) || (i == 1 && mode == Mode.DARK)) Color.rgb(70, 65, 48) else Color.rgb(22, 22, 22)
             canvas.drawRoundRect(r, 7f * density, 7f * density, paint)
@@ -391,7 +393,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         if (mode == Mode.DARK) {
             val hidden = mutableListOf<Pair<Int, Int>>()
             for (r in 0..11) for (c in 0..4) if (board[r][c]?.revealed == false) hidden.add(r to c)
-            if (hidden.isNotEmpty() && (difficulty == 0 || Random.nextInt(100) < if (difficulty == 1) 62 else 38)) {
+            if (hidden.isNotEmpty() && (difficulty == 0 || Random.nextInt(100) < (if (difficulty == 1) 62 else 38))) {
                 val pos = hidden.random(); board[pos.first][pos.second]?.revealed = true
                 status = "电脑翻开了${board[pos.first][pos.second]?.label ?: "棋子"}"
                 nextTurn(); invalidate(); return
