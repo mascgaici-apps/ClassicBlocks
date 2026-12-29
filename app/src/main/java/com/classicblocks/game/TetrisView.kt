@@ -392,9 +392,9 @@ class TetrisView(context: Context) : View(context) {
         canvas.drawRoundRect(shell, unit * .055f, unit * .055f, paint)
         text(canvas, "CLASSIC BLOCKS", w / 2f, h * .072f, titleSize * .72f, Paint.Align.CENTER)
 
-        // Light-gray reflective LCD with a black inset bezel.
+        // Dark monochrome LCD panel: remove the bright outer field around the playfield.
         val lcd = RectF(w * .075f, h * .105f, w * .925f, h * .645f)
-        paint.color = gray
+        paint.color = Color.rgb(18, 18, 18)
         paint.style = Paint.Style.FILL
         canvas.drawRoundRect(lcd, unit * .018f, unit * .018f, paint)
         paint.color = black
@@ -494,7 +494,7 @@ class TetrisView(context: Context) : View(context) {
 
     private fun lcdText(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
                         align: Paint.Align = Paint.Align.LEFT) {
-        paint.color = black
+        paint.color = gray
         paint.style = Paint.Style.FILL
         paint.textAlign = align
         paint.textSize = size
