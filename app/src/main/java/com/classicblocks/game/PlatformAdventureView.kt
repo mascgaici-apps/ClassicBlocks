@@ -254,20 +254,29 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
     }
 
     private fun drawControls(c: Canvas, w: Float, h: Float) {
-        val y = h * 0.79f
-        val size = min(w * 0.18f, h * 0.16f).coerceIn(48f, 86f)
-        leftRect.set(18f, y, 18f + size, y + size)
-        rightRect.set(28f + size, y, 28f + size * 2f, y + size)
-        jumpRect.set(w - size - 22f, y, w - 22f, y + size)
+        val size = min(w * 0.23f, h * 0.20f).coerceIn(76f, 112f)
+        val prefs = context.getSharedPreferences("platform_controls", Context.MODE_PRIVATE)
+        val defaultY = h * 0.78f
+        if (leftRect.isEmpty) {
+            val lx = prefs.getFloat("left_x", 18f); val ly = prefs.getFloat("left_y", defaultY)
+            val rx = prefs.getFloat("right_x", 30f + size); val ry = prefs.getFloat("right_y", defaultY)
+            val jx = prefs.getFloat("jump_x", w - size - 22f); val jy = prefs.getFloat("jump_y", defaultY)
+            leftRect.set(lx, ly, lx + size, ly + size); rightRect.set(rx, ry, rx + size, ry + size); jumpRect.set(jx, jy, jx + size, jy + size)
+        } else {
+            leftRect.right = leftRect.left + size; leftRect.bottom = leftRect.top + size
+            rightRect.right = rightRect.left + size; rightRect.bottom = rightRect.top + size
+            jumpRect.right = jumpRect.left + size; jumpRect.bottom = jumpRect.top + size
+        }
         pauseRect.set(w - 54f, 8f, w - 8f, 42f)
-        drawButton(c, leftRect, "←", leftHeld)
-        drawButton(c, rightRect, "→", rightHeld)
-        drawButton(c, jumpRect, "跳", jumpHeld)
-        p.color = Color.LTGRAY
-        p.textSize = 14f
-        p.textAlign = Paint.Align.CENTER
-        c.drawText("按住移动 · 点按跳跃", w / 2f, h - 12f, p)
+        settingsRect.set(w - 110f, 8f, w - 60f, 42f)
+        drawButton(c, leftRect, "←", leftHeld); drawButton(c, rightRect, "→", rightHeld); drawButton(c, jumpRect, "跳", jumpHeld)
+        p.color = if (editControls) Color.LTGRAY else Color.DKGRAY
+        c.drawRoundRect(settingsRect, 8f, 8f, p)
+        p.color = if (editControls) Color.BLACK else Color.LTGRAY
+        p.textSize = 17f; p.textAlign = Paint.Align.CENTER
+        c.drawText(if (editControls) "完成" else "布局", settingsRect.centerX(), settingsRect.centerY() + 6f, p)
         p.textAlign = Paint.Align.LEFT
+        if (editControls) { p.color = Color.LTGRAY; p.textSize = 14f; p.textAlign = Paint.Align.CENTER; c.drawText("拖动按键调整位置", w / 2f, h - 12f, p); p.textAlign = Paint.Align.LEFT }
     }
 
     private fun drawButton(c: Canvas, r: RectF, label: String, active: Boolean) {
