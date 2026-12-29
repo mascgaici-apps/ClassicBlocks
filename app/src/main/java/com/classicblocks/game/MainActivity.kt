@@ -14,7 +14,7 @@ class MainActivity:Activity(){
   "2048"->{currentGame="2048";setContentView(Game2048View(this){showSelect()})}
   "army"->{currentGame="army";setContentView(ArmyChessView(this){showSelect()})}
   "xiangqi"->{currentGame="xiangqi";setContentView(XiangqiView(this){showSelect()})}
-  "blockpuzzle"->{currentGame="blockpuzzle";setContentView(BlockPuzzleModeView(this,{mode->setContentView(BlockPuzzleView(this,mode){showSelect()})},{showSelect()}))}
+  "blockpuzzle"->{currentGame="blockpuzzle";setContentView(BlockPuzzleModeView(this,{mode->setContentView(BlockPuzzleView(this,mode){showSelect()})},{showSelect()}))}\n  "platformer"->{currentGame="platformer";setContentView(PlatformAdventureView(this){showSelect()})}
  }})}
  override fun onBackPressed(){if(currentGame!=null)showSelect()else super.onBackPressed()}
  override fun onPause(){contentRoot()?.let{when(it){is TetrisView->it.pauseForLifecycle();is SnakeView->it.pauseForLifecycle()}};super.onPause()}
