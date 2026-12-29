@@ -42,6 +42,24 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     private val restartRect = RectF()
     private val continueRect = RectF()
     private var preview: Pair<Int, Int>? = null
+    // Two visible flashes (on/off twice), matching the Tetris line-clear cadence.
+    private var clearingRows = IntArray(0)
+    private var clearingCols = IntArray(0)
+    private var lineClearActive = false
+    private var lineClearPhase = 0
+    private var clearingPieceIndex = -1
+    private val lineClearAnimator = object : Runnable {
+        override fun run() {
+            if (!lineClearActive) return
+            lineClearPhase++
+            if (lineClearPhase >= 4) {
+                completeLineClear()
+            } else {
+                invalidate()
+                postDelayed(this, 85L)
+            }
+        }
+    }
     private val d = resources.displayMetrics.density
     private val gap get() = max(2f * d, cell * .055f)
     private val shapes = listOf(
@@ -91,14 +109,40 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
 
     private fun place(index: Int, row: Int, col: Int) {
         val piece = pieces.getOrNull(index) ?: return
-        if (gameOver || !fits(piece, row, col)) return
+        if (gameOver || lineClearActive || !fits(piece, row, col)) return
         piece.cells.forEach { (r, c) -> board[row + r][col + c] = true }
-        score += piece.cells.size
         val fullRows = (0..9).filter { r -> (0..9).all { c -> board[r][c] } }
         val fullCols = (0..9).filter { c -> (0..9).all { r -> board[r][c] } }
-        fullRows.forEach { r -> for (c in 0..9) board[r][c] = false }
-        fullCols.forEach { c -> for (r in 0..9) board[r][c] = false }
-        val cleared = fullRows.size + fullCols.size
+        if (fullRows.isNotEmpty() || fullCols.isNotEmpty()) {
+            clearingRows = fullRows.toIntArray()
+            clearingCols = fullCols.toIntArray()
+            clearingPieceIndex = index
+            lineClearActive = true
+            lineClearPhase = 0
+            invalidate()
+            postDelayed(lineClearAnimator, 85L)
+        } else {
+            finishPlacement(index, 0)
+        }
+    }
+
+    private fun completeLineClear() {
+        clearingRows.forEach { r -> for (c in 0..9) board[r][c] = false }
+        clearingCols.forEach { c -> for (r in 0..9) board[r][c] = false }
+        val cleared = clearingRows.size + clearingCols.size
+        val index = clearingPieceIndex
+        clearingRows = IntArray(0)
+        clearingCols = IntArray(0)
+        clearingPieceIndex = -1
+        lineClearActive = false
+        lineClearPhase = 0
+        finishPlacement(index, cleared)
+        invalidate()
+    }
+
+    private fun finishPlacement(index: Int, cleared: Int) {
+        val piece = pieces.getOrNull(index) ?: return
+        score += piece.cells.size
         if (cleared > 0) score += cleared * 10 + max(0, cleared - 1) * 5
         clearedLines += cleared
         if (score > best) { best = score; prefs.edit().putInt("best_$mode", best).apply() }
@@ -158,6 +202,21 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             if (board[r][c]) drawBlockCell(canvas, rect, false)
             else { paint.color = Color.rgb(48,48,48); canvas.drawRoundRect(rect, 3f*d, 3f*d, paint) }
         }
+        // Flash completed rows and columns twice before removing them.
+        if (lineClearActive && lineClearPhase % 2 == 0) {
+            paint.color = Color.WHITE
+            paint.alpha = 235
+            clearingRows.forEach { r ->
+                val top = boardRect.top + r * cell
+                canvas.drawRect(boardRect.left, top, boardRect.right, top + cell, paint)
+            }
+            clearingCols.forEach { c ->
+                val left = boardRect.left + c * cell
+                canvas.drawRect(left, boardRect.top, left + cell, boardRect.bottom, paint)
+            }
+            paint.alpha = 255
+        }
+        if (lineClearActive) postInvalidateDelayed(85L)
 
         for (i in 0..2) {
             val box = trayRects[i]
@@ -226,6 +285,8 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     /** Pixel geometry copied directly from TetrisView.drawBlock(). */
     private fun drawBlockCell(canvas: Canvas, rect: RectF, ghost: Boolean, highlighted: Boolean = false) {
         val size = min(rect.width(), rect.height()).coerceAtLeast(1f)
+        // Landing ghost remains translucent so the existing board is visible beneath it.
+        paint.alpha = if (ghost) 150 else 255
         val inset = max(0.8f, size * .075f)
         val outer = RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
         val radius = max(1f, size * .08f)
@@ -257,6 +318,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             canvas.drawRoundRect(detail, radius * .22f, radius * .22f, paint)
         }
         paint.style = Paint.Style.FILL
+        paint.alpha = 255
     }
 
     private fun drawButton(canvas: Canvas, rect: RectF, label: String) {
@@ -294,6 +356,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when(event.action) {
             MotionEvent.ACTION_DOWN -> {
+                if (lineClearActive) return true
                 downX=event.x;downY=event.y;dragX=event.x;dragY=event.y;dragging=false;preview=null
                 if (homeRect.contains(event.x,event.y)||restartRect.contains(event.x,event.y)||continueRect.contains(event.x,event.y)) return true
                 for(i in 0..2) if(trayRects[i].contains(event.x,event.y)&&pieces[i]!=null) { selected=i;dragging=true;updateLandingPreview(event.x,event.y);invalidate();return true }
