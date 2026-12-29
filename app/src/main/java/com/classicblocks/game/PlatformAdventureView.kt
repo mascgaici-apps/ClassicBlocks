@@ -28,6 +28,13 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
     private var leftHeld = false
     private var rightHeld = false
     private var jumpHeld = false
+    private var jumpBuffer = 0f
+    private var coyoteTime = 0f
+    private var editControls = false
+    private var draggingControl = -1
+    private var dragDx = 0f
+    private var dragDy = 0f
+    private val settingsRect = RectF()
     private var cameraX = 0f
     private var coins = 0
     private var lives = 3
@@ -88,7 +95,11 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
         if (direction != 0) facing = direction
         vx = direction * 190f
         heroX = (heroX + vx * dt).coerceIn(0f, worldWidth - heroW)
+        val oldTop = heroY
         val oldBottom = heroY + heroH
+        if (grounded) coyoteTime = 0.10f else coyoteTime = (coyoteTime - dt).coerceAtLeast(0f)
+        jumpBuffer = (jumpBuffer - dt).coerceAtLeast(0f)
+        if (jumpBuffer > 0f && (grounded || coyoteTime > 0f)) { vy = -510f; grounded = false; coyoteTime = 0f; jumpBuffer = 0f }
         vy += 1050f * dt
         heroY += vy * dt
         grounded = false
@@ -104,6 +115,12 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
                 vy = 0f
                 grounded = true
             }
+        }
+        for (r in blocks) {
+            val horizontal = heroX + heroW > r.left + 2f && heroX < r.right - 2f
+            if (!horizontal) continue
+            if (vy < 0f && oldTop >= r.bottom - 5f && heroY <= r.bottom) { heroY = r.bottom; vy = 0f; jumpBuffer = 0f }
+            else if (vy >= 0f && oldBottom <= r.top + 5f && heroY + heroH >= r.top) { heroY = r.top - heroH; vy = 0f; grounded = true }
         }
         for (i in coinSpots.indices) {
             if (!collected[i]) {
