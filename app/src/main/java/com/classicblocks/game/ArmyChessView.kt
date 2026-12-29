@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import android.os.Handler
+import android.os.Looper
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -17,6 +19,12 @@ import kotlin.random.Random
 class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(context) {
     private data class Piece(val side: Int, val rank: Int, val label: String, var revealed: Boolean = false)
     private enum class Mode { DEPLOY, DARK }
+    private val handler = Handler(Looper.getMainLooper())
+    private var vsAi = prefsBool("vs_ai", false)
+    private var difficulty = prefsInt("difficulty", 1).coerceIn(0, 2)
+    private var aiThinking = false
+    private fun prefsBool(key: String, fallback: Boolean) = context.getSharedPreferences("army_chess", Context.MODE_PRIVATE).getBoolean(key, fallback)
+    private fun prefsInt(key: String, fallback: Int) = context.getSharedPreferences("army_chess", Context.MODE_PRIVATE).getInt(key, fallback)
     private val prefs = context.getSharedPreferences("army_chess", Context.MODE_PRIVATE)
     private var mode = if (prefs.getString("mode", "DEPLOY") == "DARK") Mode.DARK else Mode.DEPLOY
     private val board = Array(12) { arrayOfNulls<Piece>(5) }
@@ -58,7 +66,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
             for (r in 0..4) for (c in 0..4) board[r][c] = blue[k++]
             k = 0
             for (r in 7..11) for (c in 0..4) board[r][c] = red[k++]
-            status = "调整双方布阵，完成后开始"
+            status = if (vsAi) "调整红方布阵，电脑已完成布阵" else "调整双方布阵，完成后开始"
         } else {
             val all = (pieceSet(0) + pieceSet(1)).shuffled().toMutableList()
             val slots = (0 until 60).shuffled()
@@ -94,7 +102,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         paint.color = Color.rgb(150, 150, 150)
         paint.textSize = (u * .024f).coerceIn(10f, 15f)
         val modeText = if (mode == Mode.DEPLOY) "布阵军棋" else "翻棋暗棋"
-        canvas.drawText("$modeText  ·  ${if (setup) "布阵阶段" else if (gameOver) "对局结束" else if (currentSide == 1) "红方回合" else "蓝方回合"}", w / 2f, 66f * density + paint.textSize, paint)
+        canvas.drawText("$modeText · ${if (vsAi) "人机${listOf("简单","普通","困难")[difficulty]}" else "双人"} · ${if (setup) "布阵阶段" else if (gameOver) "对局结束" else if (currentSide == 1) "红方回合" else "蓝方回合"}", w / 2f, 66f * density + paint.textSize, paint)
         paint.color = Color.rgb(185, 185, 185); paint.textSize = (u * .021f).coerceIn(9f, 13f); paint.typeface = android.graphics.Typeface.DEFAULT
         canvas.drawText(status, w / 2f, 84f * density, paint)
 
@@ -226,53 +234,32 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
             (mode == Mode.DEPLOY && !setup && piece.side != currentSide && !piece.revealed)
         val cx = rect.centerX()
         val cy = rect.centerY()
-        val radius = cell * .39f
-        if (hidden) {
-            paint.color = Color.rgb(25, 25, 25)
-            canvas.drawCircle(cx, cy, radius, paint)
-            paint.color = Color.rgb(174, 174, 174)
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f * density
-            canvas.drawCircle(cx, cy, radius, paint)
-            paint.style = Paint.Style.FILL
-            paint.color = Color.rgb(178, 178, 178)
-            paint.textSize = cell * .34f
-            paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
-            paint.textAlign = Paint.Align.CENTER
-            canvas.drawText("军", cx, cy + paint.textSize * .34f, paint)
-            return
-        }
+        val tile = RectF(cx - cell * .45f, cy - cell * .31f, cx + cell * .45f, cy + cell * .31f)
         val isLight = piece.side == 1
-        paint.color = if (isLight) Color.rgb(184, 184, 184) else Color.rgb(37, 37, 37)
-        canvas.drawCircle(cx, cy, radius, paint)
-        paint.color = if (isLight) Color.rgb(28, 28, 28) else Color.rgb(190, 190, 190)
+        paint.color = if (hidden) Color.rgb(35, 35, 35) else if (isLight) Color.rgb(190, 190, 190) else Color.rgb(42, 42, 42)
+        canvas.drawRoundRect(tile, 3f * density, 3f * density, paint)
+        paint.color = if (hidden) Color.rgb(150, 150, 150) else if (isLight) Color.rgb(30, 30, 30) else Color.rgb(205, 205, 205)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2f * density
-        canvas.drawCircle(cx, cy, radius, paint)
+        paint.strokeWidth = if (r == selectedR && c == selectedC) 3f * density else 1.7f * density
+        canvas.drawRoundRect(tile, 3f * density, 3f * density, paint)
         paint.style = Paint.Style.FILL
-        paint.color = if (isLight) Color.rgb(25, 25, 25) else Color.rgb(205, 205, 205)
-        paint.textSize = (cell * if (piece.label.length >= 3) .205f else .27f).coerceAtLeast(7f * density)
+        paint.color = if (hidden) Color.rgb(190, 190, 190) else if (isLight) Color.rgb(25, 25, 25) else Color.rgb(215, 215, 215)
+        paint.textSize = (cell * if (hidden) .28f else if (piece.label.length >= 3) .205f else .25f).coerceAtLeast(7f * density)
         paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
         paint.textAlign = Paint.Align.CENTER
-        canvas.drawText(piece.label, cx, cy + paint.textSize * .34f, paint)
-        if (r == selectedR && c == selectedC) {
-            paint.color = Color.rgb(220, 220, 220)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 2.8f * density
-            canvas.drawCircle(cx, cy, radius + 3f * density, paint)
-            paint.style = Paint.Style.FILL
-        }
+        canvas.drawText(if (hidden) "军" else piece.label, cx, cy + paint.textSize * .34f, paint)
     }
 
     private fun drawSettings(canvas: Canvas, w: Float, h: Float) {
         paint.color = 0xE8000000.toInt(); canvas.drawRect(0f, 0f, w, h, paint)
-        val box = RectF(w * .10f, h * .32f, w * .90f, h * .68f)
+        val box = RectF(w * .08f, h * .23f, w * .92f, h * .77f)
         paint.color = Color.rgb(26, 26, 26); canvas.drawRoundRect(box, 12f * density, 12f * density, paint)
         paint.color = Color.WHITE; paint.textSize = 20f * density; paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
         canvas.drawText("军棋设置", w / 2f, box.top + 38f * density, paint)
-        val options = listOf("布阵军棋（默认）", "翻棋暗棋", "关闭")
-        val ids = listOf("mode_deploy", "mode_dark", "close_settings")
+        val options = listOf("布阵军棋（默认）", "翻棋暗棋", if (vsAi) "对战方式：人机（点击切换）" else "对战方式：双人（点击切换）", "难度：${listOf("简单","普通","困难")[difficulty]}（点击切换）", "关闭")
+        val ids = listOf("mode_deploy", "mode_dark", "toggle_ai", "difficulty", "close_settings")
         for (i in options.indices) {
-            val r = RectF(box.left + 18f * density, box.top + 58f * density + i * 48f * density, box.right - 18f * density, box.top + 98f * density + i * 48f * density)
+            val r = RectF(box.left + 18f * density, box.top + 50f * density + i * 43f * density, box.right - 18f * density, box.top + 86f * density + i * 43f * density)
             buttonRects[ids[i]] = r
             paint.color = if ((i == 0 && mode == Mode.DEPLOY) || (i == 1 && mode == Mode.DARK)) Color.rgb(70, 65, 48) else Color.rgb(22, 22, 22)
             canvas.drawRoundRect(r, 7f * density, 7f * density, paint)
@@ -290,6 +277,8 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
             when {
                 buttonRects["mode_deploy"]?.contains(x, y) == true -> changeMode(Mode.DEPLOY)
                 buttonRects["mode_dark"]?.contains(x, y) == true -> changeMode(Mode.DARK)
+                buttonRects["toggle_ai"]?.contains(x, y) == true -> { vsAi = !vsAi; prefs.edit().putBoolean("vs_ai", vsAi).apply(); newGame() }
+                buttonRects["difficulty"]?.contains(x, y) == true -> { difficulty = (difficulty + 1) % 3; prefs.edit().putInt("difficulty", difficulty).apply(); invalidate() }
                 else -> { settingsOpen = false; invalidate() }
             }
             return true
@@ -317,7 +306,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
                 val old = board[selectedR][selectedC]
                 val owner = old?.side
                 val inOwnerZone = owner != null && if (owner == 0) r in 0..4 else r in 7..11
-                if (owner != null && inOwnerZone && (p == null || p.side == owner)) {
+                if (owner != null && (!vsAi || owner == 1) && inOwnerZone && (p == null || p.side == owner)) {
                     board[selectedR][selectedC] = p
                     board[r][c] = old
                 }
@@ -384,6 +373,67 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
 
     private fun nextTurn() {
         currentSide = 1 - currentSide
-        if (!gameOver) status = if (currentSide == 1) "红方回合" else "蓝方回合"
+        if (!gameOver) {
+            status = if (currentSide == 1) "红方回合" else if (vsAi) "电脑思考中…" else "蓝方回合"
+            if (vsAi && currentSide == 0) scheduleAiTurn()
+        }
     }
+
+    private data class Move(val sr: Int, val sc: Int, val r: Int, val c: Int, val score: Int)
+
+    private fun scheduleAiTurn() {
+        if (!vsAi || gameOver || setup || currentSide != 0 || aiThinking) return
+        aiThinking = true
+        handler.postDelayed({ aiThinking = false; if (vsAi && !gameOver && !setup && currentSide == 0) performAiTurn() }, 650L)
+    }
+
+    private fun performAiTurn() {
+        if (mode == Mode.DARK) {
+            val hidden = mutableListOf<Pair<Int, Int>>()
+            for (r in 0..11) for (c in 0..4) if (board[r][c]?.revealed == false) hidden.add(r to c)
+            if (hidden.isNotEmpty() && (difficulty == 0 || Random.nextInt(100) < if (difficulty == 1) 62 else 38)) {
+                val pos = hidden.random(); board[pos.first][pos.second]?.revealed = true
+                status = "电脑翻开了${board[pos.first][pos.second]?.label ?: "棋子"}"
+                nextTurn(); invalidate(); return
+            }
+        }
+        val moves = mutableListOf<Move>()
+        for (r in 0..11) for (c in 0..4) {
+            val a = board[r][c] ?: continue
+            if (a.side != 0 || a.rank <= 1 || (mode == Mode.DARK && !a.revealed)) continue
+            for ((dr, dc) in listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)) {
+                val nr = r + dr; val nc = c + dc
+                if (nr !in 0..11 || nc !in 0..4) continue
+                val d = board[nr][nc]
+                if (d?.side == 0) continue
+                if (d == null) moves.add(Move(r,c,nr,nc, if (difficulty == 0) Random.nextInt(0,8) else 1))
+                else if (d.side == 1 && (mode != Mode.DARK || d.revealed)) {
+                    val score = when {
+                        d.rank == -1 -> 10000
+                        a.rank == 1 || d.rank == 1 -> 15
+                        d.rank == 0 -> if (a.rank == 2) 90 else -30
+                        a.rank > d.rank -> 45 + d.rank * 4
+                        a.rank == d.rank -> 8
+                        else -> -60
+                    }
+                    moves.add(Move(r,c,nr,nc,score))
+                }
+            }
+        }
+        if (moves.isEmpty()) { status = "电脑无棋可走"; nextTurn(); invalidate(); return }
+        val chosen = when (difficulty) {
+            0 -> moves.filter { it.score >= 0 }.randomOrNull() ?: moves.random()
+            1 -> moves.sortedByDescending { it.score }.take((moves.size * .45f).toInt().coerceAtLeast(1)).random()
+            else -> moves.maxByOrNull { it.score } ?: moves.random()
+        }
+        val a = board[chosen.sr][chosen.sc] ?: run { nextTurn(); return }
+        val d = board[chosen.r][chosen.c]
+        if (d == null) { board[chosen.r][chosen.c] = a; board[chosen.sr][chosen.sc] = null }
+        else resolveBattle(chosen.sr, chosen.sc, chosen.r, chosen.c, a, d)
+        selectedR = -1; selectedC = -1
+        if (!gameOver) nextTurn()
+        invalidate()
+    }
+
+    override fun onDetachedFromWindow() { handler.removeCallbacksAndMessages(null); super.onDetachedFromWindow() }
 }
