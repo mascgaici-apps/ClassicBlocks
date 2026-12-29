@@ -16,6 +16,11 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val handler = Handler(Looper.getMainLooper())
     private val worldWidth = 3000f
+    private var level = 1
+    private val maxLevel = 5
+    private var controlSizeFactor = 1f
+    private val sizeMinusRect = RectF()
+    private val sizePlusRect = RectF()
     private val floorY = 390f
     private val heroW = 28f
     private val heroH = 38f
@@ -48,13 +53,13 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
     private val rightRect = RectF()
     private val jumpRect = RectF()
     private val pauseRect = RectF()
-    private val platforms = listOf(
+    private val platforms = mutableListOf(
         RectF(260f, 300f, 410f, 320f), RectF(520f, 260f, 650f, 280f),
         RectF(820f, 305f, 1010f, 325f), RectF(1160f, 250f, 1320f, 270f),
         RectF(1510f, 300f, 1690f, 320f), RectF(1900f, 250f, 2070f, 270f),
         RectF(2290f, 300f, 2470f, 320f)
     )
-    private val blocks = listOf(
+    private val blocks = mutableListOf(
         RectF(180f, 300f, 220f, 340f), RectF(440f, 255f, 480f, 295f),
         RectF(700f, 285f, 740f, 325f), RectF(1080f, 245f, 1120f, 285f),
         RectF(1390f, 290f, 1430f, 330f), RectF(1780f, 250f, 1820f, 290f),
@@ -119,7 +124,7 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
         for (r in blocks) {
             val horizontal = heroX + heroW > r.left + 2f && heroX < r.right - 2f
             if (!horizontal) continue
-            if (vy < 0f && oldTop >= r.bottom - 5f && heroY <= r.bottom) { heroY = r.bottom; vy = 0f; jumpBuffer = 0f }
+            if (vy < 0f && oldTop >= r.bottom - 5f && heroY <= r.bottom) { heroY = r.bottom; vy = 0f; jumpBuffer = 0f; blocks.remove(r); coins += 1 }
             else if (vy >= 0f && oldBottom <= r.top + 5f && heroY + heroH >= r.top) { heroY = r.top - heroH; vy = 0f; grounded = true }
         }
         for (i in coinSpots.indices) {
@@ -132,7 +137,7 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
             }
         }
         for (enemy in enemies) if (enemy.alive) {
-            enemy.x += enemy.dir * 48f * dt
+            enemy.x += enemy.dir * (48f + (level - 1) * 9f) * dt
             if (enemy.x < 330f || enemy.x > worldWidth - 100f) enemy.dir *= -1
             val hit = RectF(heroX, heroY, heroX + heroW, heroY + heroH)
                 .intersect(RectF(enemy.x, enemy.y, enemy.x + 28f, enemy.y + 26f))
@@ -251,7 +256,7 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
         p.textSize = (min(w, h) * 0.045f).coerceIn(14f, 23f)
         p.typeface = android.graphics.Typeface.DEFAULT_BOLD
         p.textAlign = Paint.Align.LEFT
-        c.drawText("金币 $coins", 14f, 28f, p)
+        c.drawText("第 $level/$maxLevel 关  金币 $coins", 14f, 28f, p)
         c.drawText("生命 $lives", w * 0.39f, 28f, p)
         p.textAlign = Paint.Align.RIGHT
         c.drawText("终点 →", w - 14f, 28f, p)
@@ -259,8 +264,9 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
     }
 
     private fun drawControls(c: Canvas, w: Float, h: Float) {
-        val size = min(w * 0.23f, h * 0.20f).coerceIn(76f, 112f)
+        val size = (min(w * 0.23f, h * 0.20f).coerceIn(76f, 112f) * controlSizeFactor).coerceIn(56f, 150f)
         val prefs = context.getSharedPreferences("platform_controls", Context.MODE_PRIVATE)
+        controlSizeFactor = prefs.getFloat("control_size_factor", controlSizeFactor).coerceIn(0.65f, 1.35f)
         val defaultY = h * 0.78f
         if (leftRect.isEmpty) {
             val lx = prefs.getFloat("left_x", 18f); val ly = prefs.getFloat("left_y", defaultY)
@@ -281,7 +287,15 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
         p.textSize = 17f; p.textAlign = Paint.Align.CENTER
         c.drawText(if (editControls) "完成" else "布局", settingsRect.centerX(), settingsRect.centerY() + 6f, p)
         p.textAlign = Paint.Align.LEFT
-        if (editControls) { p.color = Color.LTGRAY; p.textSize = 14f; p.textAlign = Paint.Align.CENTER; c.drawText("拖动按键调整位置", w / 2f, h - 12f, p); p.textAlign = Paint.Align.LEFT }
+        if (editControls) {
+            sizeMinusRect.set(w - 164f, 48f, w - 118f, 88f)
+            sizePlusRect.set(w - 108f, 48f, w - 62f, 88f)
+            drawButton(c, sizeMinusRect, "−", false)
+            drawButton(c, sizePlusRect, "+", false)
+            p.color = Color.LTGRAY; p.textSize = 14f; p.textAlign = Paint.Align.CENTER
+            c.drawText("拖动按键调整位置；− / + 调整大小", w / 2f, h - 12f, p)
+            p.textAlign = Paint.Align.LEFT
+        }
     }
 
     private fun drawButton(c: Canvas, r: RectF, label: String, active: Boolean) {
@@ -308,8 +322,8 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
         p.typeface = android.graphics.Typeface.DEFAULT_BOLD
         c.drawText(when { won -> "关卡完成！"; gameOver -> "游戏结束"; else -> "暂停" }, w / 2f, h * 0.42f, p)
         p.textSize = 17f
-        c.drawText("金币：$coins", w / 2f, h * 0.49f, p)
-        c.drawText("点击屏幕继续 / 重新开始", w / 2f, h * 0.57f, p)
+        c.drawText("第 $level 关   金币：$coins", w / 2f, h * 0.49f, p)
+        c.drawText(if (won && level < maxLevel) "点击进入下一关" else "点击屏幕继续 / 重新开始", w / 2f, h * 0.57f, p)
         p.textAlign = Paint.Align.LEFT
     }
 
@@ -319,13 +333,15 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (paused || gameOver || won) {
-                    if (gameOver || won) resetGame() else paused = false
+                    if (won && level < maxLevel) advanceLevel() else if (gameOver || won) resetGame() else paused = false
                     return true
                 }
                 val index = e.actionIndex
                 val px = e.getX(index); val py = e.getY(index)
                 if (settingsRect.contains(px, py)) { editControls = !editControls; leftHeld = false; rightHeld = false; jumpHeld = false; return true }
                 if (pauseRect.contains(px, py)) { paused = true; leftHeld = false; rightHeld = false; jumpHeld = false; return true }
+                if (editControls && sizeMinusRect.contains(px, py)) { controlSizeFactor = (controlSizeFactor - 0.1f).coerceAtLeast(0.65f); context.getSharedPreferences("platform_controls", Context.MODE_PRIVATE).edit().putFloat("control_size_factor", controlSizeFactor).apply(); leftRect.setEmpty(); invalidate(); return true }
+                if (editControls && sizePlusRect.contains(px, py)) { controlSizeFactor = (controlSizeFactor + 0.1f).coerceAtMost(1.35f); context.getSharedPreferences("platform_controls", Context.MODE_PRIVATE).edit().putFloat("control_size_factor", controlSizeFactor).apply(); leftRect.setEmpty(); invalidate(); return true }
                 if (editControls) {
                     draggingControl = when { leftRect.contains(px, py) -> 0; rightRect.contains(px, py) -> 1; jumpRect.contains(px, py) -> 2; else -> -1 }
                     val r = when (draggingControl) { 0 -> leftRect; 1 -> rightRect; 2 -> jumpRect; else -> null }
@@ -376,10 +392,53 @@ class PlatformAdventureView(context: Context, private val onExit: () -> Unit) : 
     }
 
     private fun resetGame() {
+        level = 1
         heroX = 48f; heroY = floorY - heroH; vx = 0f; vy = 0f
         coins = 0; lives = 3; gameOver = false; won = false; paused = false; cameraX = 0f
         for (i in collected.indices) collected[i] = false
-        enemies.forEachIndexed { i, enemy -> enemy.alive = true; enemy.x = listOf(370f,760f,1080f,1450f,1840f,2220f,2580f)[i]; enemy.dir = -1 }
+        loadLevelGeometry()
+    }
+
+    private fun advanceLevel() {
+        if (level >= maxLevel) { resetGame(); return }
+        level++
+        won = false
+        gameOver = false
+        paused = false
+        lives = (lives + 1).coerceAtMost(5)
+        heroX = 48f; heroY = floorY - heroH; vx = 0f; vy = 0f
+        cameraX = 0f
+        loadLevelGeometry()
+    }
+
+    private fun loadLevelGeometry() {
+        platforms.clear()
+        val basePlatforms = listOf(
+            RectF(260f, 300f, 410f, 320f), RectF(520f, 260f, 650f, 280f),
+            RectF(820f, 305f, 1010f, 325f), RectF(1160f, 250f, 1320f, 270f),
+            RectF(1510f, 300f, 1690f, 320f), RectF(1900f, 250f, 2070f, 270f),
+            RectF(2290f, 300f, 2470f, 320f)
+        )
+        basePlatforms.forEach { r -> platforms.add(RectF(r.left, (r.top + ((level - 1) % 3) * 12f).coerceAtMost(340f), r.right, (r.bottom + ((level - 1) % 3) * 12f).coerceAtMost(360f))) }
+        if (level >= 2) platforms.add(RectF(680f, 215f, 790f, 235f))
+        if (level >= 3) platforms.add(RectF(1350f, 205f, 1480f, 225f))
+        if (level >= 4) platforms.add(RectF(2080f, 205f, 2220f, 225f))
+        if (level >= 5) platforms.add(RectF(2500f, 230f, 2670f, 250f))
+        blocks.clear()
+        val baseBlocks = listOf(
+            RectF(180f, 300f, 220f, 340f), RectF(440f, 255f, 480f, 295f),
+            RectF(700f, 285f, 740f, 325f), RectF(1080f, 245f, 1120f, 285f),
+            RectF(1390f, 290f, 1430f, 330f), RectF(1780f, 250f, 1820f, 290f),
+            RectF(2160f, 285f, 2200f, 325f)
+        )
+        baseBlocks.forEach { blocks.add(RectF(it)) }
+        if (level >= 2) blocks.add(RectF(900f, 240f, 940f, 280f))
+        if (level >= 3) blocks.add(RectF(1600f, 250f, 1640f, 290f))
+        if (level >= 4) blocks.add(RectF(2380f, 245f, 2420f, 285f))
+        for (i in collected.indices) collected[i] = false
+        enemies.clear()
+        val positions = listOf(370f,760f,1080f,1450f,1840f,2220f,2580f)
+        positions.forEachIndexed { i, x -> enemies.add(Enemy(x + ((level - 1) % 2) * 35f, floorY - 26f, if ((i + level) % 2 == 0) -1 else 1)) }
     }
 
     override fun onDetachedFromWindow() {
