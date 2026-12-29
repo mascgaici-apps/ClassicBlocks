@@ -60,6 +60,17 @@ class TetrisView(context: Context) : View(context) {
     private var rightRect = RectF()
     private var upRect = RectF()
     private var speedRect = RectF()
+    private var menuRect = RectF()
+    private var settingsOpen = false
+    private var settingsPanelRect = RectF()
+    private var settingsCloseRect = RectF()
+    private var settingsRestartRect = RectF()
+    private var sideToggleRect = RectF()
+    private var difficultyRects = Array(3) { RectF() }
+    private var controlsOnLeft = context.getSharedPreferences("game", Context.MODE_PRIVATE).getBoolean("controls_left", false)
+    private var difficulty = context.getSharedPreferences("game", Context.MODE_PRIVATE).getInt("difficulty", 1).coerceIn(0, 2)
+    private var boardTouchActive = false
+    private var boardTouchMoved = false
     private var downHeld = false
     private var heldHorizontal = 0
     private var horizontalPressedAt = 0L
@@ -73,7 +84,9 @@ class TetrisView(context: Context) : View(context) {
     private val ticker = object : Runnable {
         override fun run() {
             if (running && !lifecyclePaused && !gameOver) {
-                val interval = (1200L - (speed - 1) * 100L).coerceAtLeast(300L)
+                val baseInterval = (1200L - (speed - 1) * 100L).coerceAtLeast(300L)
+                val factor = doubleArrayOf(1.35, 1.0, 0.72)[difficulty]
+                val interval = (baseInterval * factor).toLong().coerceAtLeast(180L)
                 val now = System.currentTimeMillis()
                 if (heldHorizontal != 0 && !lifecyclePaused && !gameOver) {
                     val heldFor = now - horizontalPressedAt
@@ -224,6 +237,56 @@ class TetrisView(context: Context) : View(context) {
         text(canvas, label, rect.centerX(), rect.centerY() + size * .34f, size, Paint.Align.CENTER)
     }
 
+    private fun openSettings() {
+        running = false
+        settingsOpen = true
+        downHeld = false
+        heldHorizontal = 0
+        invalidate()
+    }
+
+    private fun drawSettingsPanel(canvas: Canvas, w: Float, h: Float) {
+        val pw = w * .72f
+        val ph = h * .42f
+        settingsPanelRect = RectF((w-pw)/2f, (h-ph)/2f, (w+pw)/2f, (h+ph)/2f)
+        paint.color = black
+        paint.style = Paint.Style.FILL
+        canvas.drawRoundRect(settingsPanelRect, 12f, 12f, paint)
+        paint.color = gray
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        canvas.drawRoundRect(settingsPanelRect, 12f, 12f, paint)
+        val ts = (minOf(w,h)*.045f).coerceIn(14f,22f)
+        text(canvas, "游戏设置", settingsPanelRect.centerX(), settingsPanelRect.top+ph*.14f, ts, Paint.Align.CENTER)
+        val gap = pw*.035f
+        val iw = (pw-gap*4f)/3f
+        val iy = settingsPanelRect.top+ph*.25f
+        val names = arrayOf("简单","普通","困难")
+        for(i in 0..2){
+            val r=RectF(settingsPanelRect.left+gap+i*(iw+gap),iy,settingsPanelRect.left+gap+i*(iw+gap)+iw,iy+ph*.18f)
+            difficultyRects[i]=r
+            paint.color=if(difficulty==i) gray else black
+            paint.style=Paint.Style.FILL
+            canvas.drawRoundRect(r,6f,6f,paint)
+            paint.color=gray
+            paint.style=Paint.Style.STROKE
+            canvas.drawRoundRect(r,6f,6f,paint)
+            text(canvas,names[i],r.centerX(),r.centerY()+ts*.2f,ts*.62f,Paint.Align.CENTER)
+        }
+        text(canvas,"速度 $speed / 10",settingsPanelRect.centerX(),settingsPanelRect.top+ph*.55f,ts*.68f,Paint.Align.CENTER)
+        speedRect=RectF(settingsPanelRect.left+pw*.14f,settingsPanelRect.top+ph*.62f,settingsPanelRect.right-pw*.14f,settingsPanelRect.top+ph*.68f)
+        drawSpeedSlider(canvas,speedRect,ts*.8f)
+        val by=settingsPanelRect.top+ph*.77f
+        val bh=ph*.15f
+        val bw=pw*.27f
+        sideToggleRect=RectF(settingsPanelRect.left+pw*.06f,by,settingsPanelRect.left+pw*.06f+bw,by+bh)
+        settingsRestartRect=RectF(settingsPanelRect.centerX()-bw/2f,by,settingsPanelRect.centerX()+bw/2f,by+bh)
+        settingsCloseRect=RectF(settingsPanelRect.right-pw*.06f-bw,by,settingsPanelRect.right-pw*.06f,by+bh)
+        button(canvas,sideToggleRect,controlsOnLeft?"按键：左":"按键：右",ts*.54f)
+        button(canvas,settingsRestartRect,"重新开始",ts*.54f)
+        button(canvas,settingsCloseRect,"关闭",ts*.54f)
+    }
+
     private fun setSpeedFromTouch(x: Float) {
         val ratio = ((x - speedRect.left) / speedRect.width()).coerceIn(0f, 1f)
         speed = (1 + (ratio * 9f).toInt()).coerceIn(1, 10)
@@ -239,6 +302,7 @@ class TetrisView(context: Context) : View(context) {
         val ratio = if (h == 0f) 0f else w / h
         val coverLayout = ratio in 0.78f..1.22f
         if (coverLayout) drawCoverLayout(canvas, w, h) else drawHandheldLayout(canvas, w, h)
+        if (settingsOpen) drawSettingsPanel(canvas, w, h)
     }
 
     // Near-square cover screens use a dedicated center-board / side-controls layout.
@@ -261,34 +325,36 @@ class TetrisView(context: Context) : View(context) {
 
         drawBoard(canvas)
 
-        val sideButtonW = w * .19f
-        val sideButtonH = (h * .075f).coerceIn(34f, 58f)
-        val leftX = w * .025f
-        val rightX = w - w * .025f - sideButtonW
+        // Cover-screen controls live together on one configurable side.
+        val sideButtonW = w * .205f
+        val sideButtonH = (h * .073f).coerceIn(31f, 54f)
+        val sideX = if (controlsOnLeft) w * .025f else w * .77f
         val centerY = boardTop + boardHeight * .48f
-        val gap = h * .035f
-
-        leftRect = RectF(leftX, centerY - sideButtonH - gap / 2f,
-            leftX + sideButtonW, centerY - gap / 2f)
-        rightRect = RectF(leftX, centerY + gap / 2f,
-            leftX + sideButtonW, centerY + sideButtonH + gap / 2f)
-        pauseRect = RectF(leftX, centerY + sideButtonH + gap * 1.5f,
-            leftX + sideButtonW, centerY + sideButtonH * 2f + gap * 1.5f)
-
-        rotateRect = RectF(rightX, centerY - sideButtonH - gap / 2f,
-            rightX + sideButtonW, centerY - gap / 2f)
-        downRect = RectF(rightX, centerY + gap / 2f,
-            rightX + sideButtonW, centerY + sideButtonH + gap / 2f)
-        restartRect = RectF(rightX, centerY + sideButtonH + gap * 1.5f,
-            rightX + sideButtonW, centerY + sideButtonH * 2f + gap * 1.5f)
-
-        val buttonSize = (unit * .036f).coerceIn(13f, 20f)
-        button(canvas, leftRect, "◀", buttonSize)
-        button(canvas, rightRect, "▶", buttonSize)
-        button(canvas, pauseRect, if (gameOver) "结束" else if (running) "暂停" else "继续", buttonSize * .72f)
-        button(canvas, rotateRect, "旋转", buttonSize * .72f)
-        button(canvas, downRect, "▼", buttonSize)
-        button(canvas, restartRect, "重开", buttonSize * .72f)
+        val gap = h * .012f
+        val labels = listOf("◀", "▶", "▲", "▼", "A", "B", "START", "MENU")
+        val rects = Array(8) { i ->
+            val top = centerY - (sideButtonH * 4f + gap * 3.5f) + i * (sideButtonH + gap)
+            RectF(sideX, top, sideX + sideButtonW, top + sideButtonH)
+        }
+        leftRect = rects[0]
+        rightRect = rects[1]
+        upRect = rects[2]
+        downRect = rects[3]
+        rotateRect = rects[4]
+        pauseRect = rects[5]
+        restartRect = rects[6]
+        menuRect = rects[7]
+        val buttonSize = (unit * .031f).coerceIn(11f, 18f)
+        labels.forEachIndexed { i, label ->
+            val display = when (label) {
+                "START" -> if (gameOver) "重开" else if (running) "暂停" else "继续"
+                "MENU" -> "设置"
+                "A" -> "旋转"
+                "B" -> "落下"
+                else -> label
+            }
+            button(canvas, rects[i], display, buttonSize * if (label.length > 1) .72f else 1f)
+        }
 
         val speedY = h * .925f
         text(canvas, "速度", w * .08f, speedY + buttonSize * .25f, buttonSize * .7f)
@@ -396,7 +462,8 @@ class TetrisView(context: Context) : View(context) {
             w * .37f + smallW / 2f, h * .895f + smallH / 2f)
         restartRect = RectF(w * .63f - smallW / 2f, h * .895f - smallH / 2f,
             w * .63f + smallW / 2f, h * .895f + smallH / 2f)
-        drawSmallKey(canvas, selectRect, "SELECT")
+        drawSmallKey(canvas, selectRect, "MENU")
+        menuRect = selectRect
         drawSmallKey(canvas, restartRect, "START")
 
         // Speed is a tactile-style slider at the bottom edge.
@@ -605,7 +672,28 @@ class TetrisView(context: Context) : View(context) {
                 touchStartX = event.x
                 touchStartY = event.y
                 lastMoveAt = 0L
-                if (speedRect.contains(event.x, event.y)) {
+                if (settingsOpen) {
+                    when {
+                        speedRect.contains(event.x,event.y) -> { draggingSpeed=true; setSpeedFromTouch(event.x) }
+                        difficultyRects.any { it.contains(event.x,event.y) } -> {
+                            difficulty=difficultyRects.indexOfFirst { it.contains(event.x,event.y) }
+                            context.getSharedPreferences("game",Context.MODE_PRIVATE).edit().putInt("difficulty",difficulty).apply()
+                            invalidate()
+                        }
+                        sideToggleRect.contains(event.x,event.y) -> {
+                            controlsOnLeft=!controlsOnLeft
+                            context.getSharedPreferences("game",Context.MODE_PRIVATE).edit().putBoolean("controls_left",controlsOnLeft).apply()
+                            settingsOpen=false
+                            invalidate()
+                        }
+                        settingsRestartRect.contains(event.x,event.y) -> { settingsOpen=false; restart() }
+                        settingsCloseRect.contains(event.x,event.y) -> { settingsOpen=false; invalidate() }
+                        else -> { settingsOpen=false; invalidate() }
+                    }
+                } else if (boardLeft<=event.x && event.x<=boardLeft+boardWidth && boardTop<=event.y && event.y<=boardTop+boardHeight) {
+                    boardTouchActive=true
+                    boardTouchMoved=false
+                } else if (speedRect.contains(event.x, event.y)) {
                     draggingSpeed = true
                     setSpeedFromTouch(event.x)
                 } else if (hit(leftRect, event.x, event.y)) {
@@ -643,14 +731,32 @@ class TetrisView(context: Context) : View(context) {
                         lastDrop = System.currentTimeMillis()
                         invalidate()
                     }
-                } else if (hit(selectRect, event.x, event.y)) {
-                    restart()
+                } else if (hit(menuRect, event.x, event.y) || hit(selectRect, event.x, event.y)) {
+                    openSettings()
                 }
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (draggingSpeed) {
                     setSpeedFromTouch(event.x)
+                    return true
+                }
+                if (boardTouchActive) {
+                    if (!running || lifecyclePaused || gameOver) return true
+                    val dx=event.x-touchStartX
+                    val dy=event.y-touchStartY
+                    if (abs(dx)>cell*.70f) {
+                        move(if(dx>0) 1 else -1,0)
+                        touchStartX=event.x
+                        boardTouchMoved=true
+                        invalidate()
+                    }
+                    if (dy>cell*.90f) {
+                        hardDrop()
+                        touchStartY=event.y
+                        boardTouchMoved=true
+                        invalidate()
+                    }
                     return true
                 }
                 if (downHeld || heldHorizontal != 0) return true
@@ -672,6 +778,13 @@ class TetrisView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
+                if (boardTouchActive) {
+                    if (event.actionMasked==MotionEvent.ACTION_UP && !boardTouchMoved && running && !lifecyclePaused && !gameOver) {
+                        rotate()
+                        invalidate()
+                    }
+                    boardTouchActive=false
+                }
                 if (downHeld) {
                     downHeld = false
                     lastDrop = System.currentTimeMillis()
