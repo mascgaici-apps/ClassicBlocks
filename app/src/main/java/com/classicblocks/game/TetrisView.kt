@@ -68,7 +68,9 @@ class TetrisView(context: Context) : View(context) {
     private var sideToggleRect = RectF()
     private var layoutModeRect = RectF()
     private var controlEditDoneRect = RectF()
-    private var controlDragRects = Array(5) { RectF() }
+    private var controlDragRects = Array(13) { RectF() }
+    private val controlCentersX = FloatArray(13)
+    private val controlCentersY = FloatArray(13)
     private var draggingControl = -1
     private var dragOffsetX = 0f
     private var dragOffsetY = 0f
@@ -302,7 +304,10 @@ class TetrisView(context: Context) : View(context) {
         val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
         val x = prefs.getFloat("control_x_$index", defaultX)
         val y = prefs.getFloat("control_y_$index", defaultY)
-        return Pair(w * x, h * y)
+        val result=Pair(w*x,h*y)
+        controlCentersX[index]=result.first
+        controlCentersY[index]=result.second
+        return result
     }
 
     private fun saveControlCenter(index: Int, x: Float, y: Float) {
@@ -360,8 +365,13 @@ class TetrisView(context: Context) : View(context) {
         val labels = listOf("◀", "▶", "▲", "▼", "A", "B", "START", "MENU")
         val rects = Array(8) { i ->
             val top = centerY - (sideButtonH * 4f + gap * 3.5f) + i * (sideButtonH + gap)
-            RectF(sideX, top, sideX + sideButtonW, top + sideButtonH)
+            val defaultCenterX = sideX + sideButtonW/2f
+            val defaultCenterY = top + sideButtonH/2f
+            val center = controlCenter(5+i,w,h,defaultCenterX/w,defaultCenterY/h)
+            RectF(center.first-sideButtonW/2f,center.second-sideButtonH/2f,
+                center.first+sideButtonW/2f,center.second+sideButtonH/2f)
         }
+        for(i in 0..7) controlDragRects[5+i]=RectF(rects[i])
         leftRect = rects[0]
         rightRect = rects[1]
         upRect = rects[2]
@@ -380,6 +390,16 @@ class TetrisView(context: Context) : View(context) {
                 else -> label
             }
             button(canvas, rects[i], display, buttonSize * if (label.length > 1) .72f else 1f)
+        }
+        if (customControlEdit) {
+            paint.color=gray
+            paint.style=Paint.Style.STROKE
+            paint.strokeWidth=2f
+            for(i in 0..7) canvas.drawRoundRect(controlDragRects[5+i],8f,8f,paint)
+            paint.style=Paint.Style.FILL
+            controlEditDoneRect=RectF(w*.76f,h*.025f,w*.95f,h*.085f)
+            button(canvas,controlEditDoneRect,"完成",titleSize*.55f)
+            text(canvas,"按住按键拖动调整位置",w*.5f,h*.12f,titleSize*.42f,Paint.Align.CENTER)
         }
 
         val speedY = h * .925f
@@ -737,7 +757,7 @@ class TetrisView(context: Context) : View(context) {
                         }
                         settingsRestartRect.contains(event.x,event.y) -> {
                             val editor=context.getSharedPreferences("game",Context.MODE_PRIVATE).edit()
-                            for(i in 0..4){ editor.remove("control_x_$i"); editor.remove("control_y_$i") }
+                            for(i in 0..12){ editor.remove("control_x_$i"); editor.remove("control_y_$i") }
                             editor.apply()
                             invalidate()
                         }
@@ -751,11 +771,8 @@ class TetrisView(context: Context) : View(context) {
                     } else {
                         draggingControl=controlDragRects.indexOfFirst { it.contains(event.x,event.y) }
                         if(draggingControl>=0){
-                            val center=controlCenter(draggingControl,width.toFloat(),height.toFloat(),
-                                doubleArrayOf(.275,.715,.855,.37,.63)[draggingControl].toFloat(),
-                                doubleArrayOf(.785,.785,.785,.895,.895)[draggingControl].toFloat())
-                            dragOffsetX=event.x-center.first
-                            dragOffsetY=event.y-center.second
+                            dragOffsetX=event.x-controlCentersX[draggingControl]
+                            dragOffsetY=event.y-controlCentersY[draggingControl]
                         }
                     }
                 } else if (boardLeft<=event.x && event.x<=boardLeft+boardWidth && boardTop<=event.y && event.y<=boardTop+boardHeight) {
