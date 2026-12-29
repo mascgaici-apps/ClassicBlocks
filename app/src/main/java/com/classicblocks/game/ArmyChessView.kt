@@ -300,6 +300,14 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
     }
 
     private fun onCell(r: Int, c: Int) {
+        // In human-vs-AI mode the human must never be able to select, reveal,
+        // move or attack with the computer's pieces during the computer turn.
+        // This also blocks input during the short AI-thinking delay.
+        if (!setup && vsAi && currentSide == 0) {
+            status = if (aiThinking) "电脑思考中，请等待…" else "电脑回合，请等待电脑行动"
+            invalidate()
+            return
+        }
         val p = board[r][c]
         if (setup) {
             if (selectedR < 0) {
