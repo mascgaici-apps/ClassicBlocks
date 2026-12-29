@@ -81,6 +81,8 @@ class TetrisView(context: Context) : View(context) {
     private var boardTouchActive = false
     private var boardTouchMoved = false
     private var boardTouchHitsPiece = false
+    private var boardTouchRotated = false
+    private var boardDragRect = RectF()
     private var downHeld = false
     private var heldHorizontal = 0
     private var horizontalPressedAt = 0L
@@ -256,8 +258,8 @@ class TetrisView(context: Context) : View(context) {
     }
 
     private fun drawSettingsPanel(canvas: Canvas, w: Float, h: Float) {
-        val pw = w * .72f
-        val ph = h * .48f
+        val pw = w * .92f
+        val ph = h * .58f
         settingsPanelRect = RectF((w-pw)/2f, (h-ph)/2f, (w+pw)/2f, (h+ph)/2f)
         paint.color = black
         paint.style = Paint.Style.FILL
@@ -266,14 +268,14 @@ class TetrisView(context: Context) : View(context) {
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 2f
         canvas.drawRoundRect(settingsPanelRect, 12f, 12f, paint)
-        val ts = (minOf(w,h)*.045f).coerceIn(14f,22f)
+        val ts = (minOf(w,h)*.068f).coerceIn(20f,30f)
         text(canvas, "游戏设置", settingsPanelRect.centerX(), settingsPanelRect.top+ph*.14f, ts, Paint.Align.CENTER)
         val gap = pw*.035f
         val iw = (pw-gap*4f)/3f
-        val iy = settingsPanelRect.top+ph*.25f
+        val iy = settingsPanelRect.top+ph*.24f
         val names = arrayOf("简单","普通","困难")
         for(i in 0..2){
-            val r=RectF(settingsPanelRect.left+gap+i*(iw+gap),iy,settingsPanelRect.left+gap+i*(iw+gap)+iw,iy+ph*.18f)
+            val r=RectF(settingsPanelRect.left+gap+i*(iw+gap),iy,settingsPanelRect.left+gap+i*(iw+gap)+iw,iy+ph*.16f)
             difficultyRects[i]=r
             paint.color=if(difficulty==i) gray else black
             paint.style=Paint.Style.FILL
@@ -281,23 +283,23 @@ class TetrisView(context: Context) : View(context) {
             paint.color=gray
             paint.style=Paint.Style.STROKE
             canvas.drawRoundRect(r,6f,6f,paint)
-            text(canvas,names[i],r.centerX(),r.centerY()+ts*.2f,ts*.62f,Paint.Align.CENTER)
+            text(canvas,names[i],r.centerX(),r.centerY()+ts*.2f,ts*.82f,Paint.Align.CENTER)
         }
-        text(canvas,"速度 $speed / 10",settingsPanelRect.centerX(),settingsPanelRect.top+ph*.55f,ts*.68f,Paint.Align.CENTER)
-        speedRect=RectF(settingsPanelRect.left+pw*.14f,settingsPanelRect.top+ph*.62f,settingsPanelRect.right-pw*.14f,settingsPanelRect.top+ph*.68f)
+        text(canvas,"速度 $speed / 10",settingsPanelRect.centerX(),settingsPanelRect.top+ph*.55f,ts*.88f,Paint.Align.CENTER)
+        speedRect=RectF(settingsPanelRect.left+pw*.14f,settingsPanelRect.top+ph*.61f,settingsPanelRect.right-pw*.14f,settingsPanelRect.top+ph*.68f)
         drawSpeedSlider(canvas,speedRect,ts*.8f)
-        val by=settingsPanelRect.top+ph*.79f
-        val bh=ph*.14f
-        val bw=pw*.215f
+        val by=settingsPanelRect.top+ph*.77f
+        val bh=ph*.17f
+        val bw=pw*.225f
         val bg=pw*.025f
         sideToggleRect=RectF(settingsPanelRect.left+pw*.025f,by,settingsPanelRect.left+pw*.025f+bw,by+bh)
         layoutModeRect=RectF(sideToggleRect.right+bg,by,sideToggleRect.right+bg+bw,by+bh)
         settingsRestartRect=RectF(layoutModeRect.right+bg,by,layoutModeRect.right+bg+bw,by+bh)
         settingsCloseRect=RectF(settingsPanelRect.right-pw*.025f-bw,by,settingsPanelRect.right-pw*.025f,by+bh)
-        button(canvas,sideToggleRect,if (controlsOnLeft) "按键左侧" else "按键右侧",ts*.48f)
-        button(canvas,layoutModeRect,"自由摆放",ts*.48f)
-        button(canvas,settingsRestartRect,"恢复默认",ts*.48f)
-        button(canvas,settingsCloseRect,"关闭",ts*.48f)
+        button(canvas,sideToggleRect,if (controlsOnLeft) "按键左侧" else "按键右侧",ts*.66f)
+        button(canvas,layoutModeRect,"自由摆放",ts*.66f)
+        button(canvas,settingsRestartRect,"恢复默认",ts*.66f)
+        button(canvas,settingsCloseRect,"关闭",ts*.66f)
     }
 
     private fun controlCenter(index: Int, w: Float, h: Float, defaultX: Float, defaultY: Float): Pair<Float, Float> {
@@ -351,8 +353,13 @@ class TetrisView(context: Context) : View(context) {
         cell = minOf(boardAreaW / cols, boardAreaH / rows)
         boardWidth = cell * cols
         boardHeight = cell * rows
-        boardLeft = (w - boardWidth) / 2f
+        val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
+        val defaultBoardCenter = .5f
+        val boardCenterX = (prefs.getFloat("cover_board_x", defaultBoardCenter) * w)
+            .coerceIn(boardWidth / 2f + w * .23f, w - boardWidth / 2f - w * .23f)
+        boardLeft = boardCenterX - boardWidth / 2f
         boardTop = h * .145f
+        boardDragRect = RectF(boardLeft, boardTop, boardLeft + boardWidth, boardTop + boardHeight)
 
         drawBoard(canvas)
 
@@ -396,10 +403,11 @@ class TetrisView(context: Context) : View(context) {
             paint.style=Paint.Style.STROKE
             paint.strokeWidth=2f
             for(i in 0..7) canvas.drawRoundRect(controlDragRects[5+i],8f,8f,paint)
+            canvas.drawRoundRect(boardDragRect,4f,4f,paint)
             paint.style=Paint.Style.FILL
             controlEditDoneRect=RectF(w*.76f,h*.025f,w*.95f,h*.085f)
             button(canvas,controlEditDoneRect,"完成",titleSize*.55f)
-            text(canvas,"按住按键拖动调整位置",w*.5f,h*.12f,titleSize*.42f,Paint.Align.CENTER)
+            text(canvas,"拖动棋盘左右移动；拖动按键调整位置",w*.5f,h*.12f,titleSize*.42f,Paint.Align.CENTER)
         }
 
         val speedY = h * .925f
@@ -528,7 +536,7 @@ class TetrisView(context: Context) : View(context) {
             paint.style = Paint.Style.FILL
             controlEditDoneRect = RectF(w*.76f,h*.025f,w*.95f,h*.085f)
             button(canvas,controlEditDoneRect,"完成",titleSize*.55f)
-            text(canvas,"按住按键拖动调整位置",w*.5f,h*.105f,titleSize*.42f,Paint.Align.CENTER)
+            text(canvas,"按住按键拖动调整位置",w*.5f,h*.105f,titleSize*.52f,Paint.Align.CENTER)
         }
 
         // Speed is a tactile-style slider at the bottom edge.
@@ -760,6 +768,7 @@ class TetrisView(context: Context) : View(context) {
                         settingsRestartRect.contains(event.x,event.y) -> {
                             val editor=context.getSharedPreferences("game",Context.MODE_PRIVATE).edit()
                             for(i in 0..12){ editor.remove("control_x_$i"); editor.remove("control_y_$i") }
+                            editor.remove("cover_board_x")
                             editor.apply()
                             invalidate()
                         }
@@ -772,9 +781,14 @@ class TetrisView(context: Context) : View(context) {
                         invalidate()
                     } else {
                         val coverMode=(width.toFloat()/height.coerceAtLeast(1)) in .78f..1.22f
-                        draggingControl=if(coverMode) (5..12).firstOrNull { controlDragRects[it].contains(event.x,event.y) } ?: -1
-                            else (0..4).firstOrNull { controlDragRects[it].contains(event.x,event.y) } ?: -1
-                        if(draggingControl>=0){
+                        draggingControl=if(coverMode) {
+                            if (boardDragRect.contains(event.x,event.y)) 13
+                            else (5..12).firstOrNull { controlDragRects[it].contains(event.x,event.y) } ?: -1
+                        } else (0..4).firstOrNull { controlDragRects[it].contains(event.x,event.y) } ?: -1
+                        if(draggingControl==13){
+                            dragOffsetX=event.x-boardDragRect.centerX()
+                            dragOffsetY=event.y-boardDragRect.centerY()
+                        } else if(draggingControl>=0){
                             dragOffsetX=event.x-controlCentersX[draggingControl]
                             dragOffsetY=event.y-controlCentersY[draggingControl]
                         }
@@ -782,6 +796,7 @@ class TetrisView(context: Context) : View(context) {
                 } else if (boardLeft<=event.x && event.x<=boardLeft+boardWidth && boardTop<=event.y && event.y<=boardTop+boardHeight) {
                     boardTouchActive=true
                     boardTouchMoved=false
+                    boardTouchRotated=false
                     val touchedCol=((event.x-boardLeft)/cell).toInt()
                     val touchedRow=((event.y-boardTop)/cell).toInt()
                     boardTouchHitsPiece=current.cells.any {
@@ -832,7 +847,12 @@ class TetrisView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_MOVE -> {
                 if (customControlEdit && draggingControl>=0) {
-                    saveControlCenter(draggingControl,event.x-dragOffsetX,event.y-dragOffsetY)
+                    if (draggingControl == 13) {
+                        val half = boardWidth / 2f
+                        val centerX = (event.x - dragOffsetX).coerceIn(half + width * .23f, width - half - width * .23f)
+                        context.getSharedPreferences("game", Context.MODE_PRIVATE).edit()
+                            .putFloat("cover_board_x", centerX / width.coerceAtLeast(1)).apply()
+                    } else saveControlCenter(draggingControl,event.x-dragOffsetX,event.y-dragOffsetY)
                     invalidate()
                     return true
                 }
@@ -850,10 +870,11 @@ class TetrisView(context: Context) : View(context) {
                         boardTouchMoved=true
                         invalidate()
                     }
-                    if (dy>cell*.90f) {
-                        hardDrop()
-                        touchStartY=event.y
+                    if (dy < -cell*.80f && !boardTouchRotated) {
+                        rotate()
+                        boardTouchRotated=true
                         boardTouchMoved=true
+                        touchStartY=event.y
                         invalidate()
                     }
                     return true
@@ -879,9 +900,11 @@ class TetrisView(context: Context) : View(context) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
                 draggingControl=-1
                 if (boardTouchActive) {
-                    if (event.actionMasked==MotionEvent.ACTION_UP && !boardTouchMoved && boardTouchHitsPiece &&
+                    if (event.actionMasked==MotionEvent.ACTION_UP && !boardTouchMoved &&
                         running && !lifecyclePaused && !gameOver) {
-                        rotate()
+                        val bottomZone = event.y >= boardTop + boardHeight * .82f
+                        if (bottomZone) hardDrop()
+                        else if (boardTouchHitsPiece) rotate()
                         invalidate()
                     }
                     boardTouchActive=false
