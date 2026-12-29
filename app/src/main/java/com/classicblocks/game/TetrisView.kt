@@ -307,7 +307,8 @@ class TetrisView(context: Context) : View(context) {
 
     private fun controlCenter(index: Int, w: Float, h: Float, defaultX: Float, defaultY: Float): Pair<Float, Float> {
         val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
-        val x = prefs.getFloat("control_x_$index", defaultX)
+        val savedX = prefs.getFloat("control_x_$index", Float.NaN)
+        val x = if (index == 13 && savedX.isNaN()) prefs.getFloat("cover_board_x", defaultX) else if (savedX.isNaN()) defaultX else savedX
         val y = prefs.getFloat("control_y_$index", defaultY)
         val result=Pair(w*x,h*y)
         controlCentersX[index]=result.first
@@ -459,6 +460,8 @@ class TetrisView(context: Context) : View(context) {
             paint.strokeWidth=2f
             for(i in 0..7) canvas.drawRoundRect(controlDragRects[5+i],8f,8f,paint)
             canvas.drawRoundRect(boardDragRect,4f,4f,paint)
+            canvas.drawRoundRect(controlDragRects[14],8f,8f,paint)
+            canvas.drawRoundRect(controlDragRects[15],8f,8f,paint)
             paint.style=Paint.Style.FILL
             controlEditDoneRect=RectF(w*.76f,h*.025f,w*.95f,h*.085f)
             button(canvas,controlEditDoneRect,"完成",titleSize*.55f)
@@ -565,7 +568,8 @@ class TetrisView(context: Context) : View(context) {
         controlDragRects[15]=statsRect
 
         // Large, separated physical controls: cross-shaped D-pad + two round keys.
-        val key = (w * .17f).coerceIn(70f, 205f) * controlScale(0)
+        val keyBase = (w * .17f).coerceIn(70f, 205f)
+        val key = keyBase * controlScale(0)
         val dX = controlCenter(0, w, h, .275f, .785f).first
         val dY = controlCenter(0, w, h, .275f, .785f).second
         val arm = key * .78f
@@ -577,7 +581,7 @@ class TetrisView(context: Context) : View(context) {
         drawDpad(canvas, dX, dY, key)
         controlDragRects[0] = RectF(dX-arm*1.65f,dY-arm*1.65f,dX+arm*1.65f,dY+arm*1.65f)
 
-        val actionR = (key * .56f).coerceIn(42f, 92f)
+        val actionR = (keyBase * .56f).coerceIn(42f, 92f)
         val aCenter = controlCenter(1, w, h, .715f, .785f)
         val bCenter = controlCenter(2, w, h, .855f, .785f)
         val actionRA = actionR * controlScale(1)
@@ -597,8 +601,8 @@ class TetrisView(context: Context) : View(context) {
             key * .19f, Paint.Align.CENTER)
 
         // SELECT and START are separate small hardware buttons, never combined.
-        val smallW = key * .82f
-        val smallH = key * .34f
+        val smallW = keyBase * .82f
+        val smallH = keyBase * .34f
         val menuCenter = controlCenter(3, w, h, .37f, .895f)
         val startCenter = controlCenter(4, w, h, .63f, .895f)
         val menuW=smallW*controlScale(3); val menuH=smallH*controlScale(3)
