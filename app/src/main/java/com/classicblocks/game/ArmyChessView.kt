@@ -167,6 +167,16 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         for(col in listOf(0,2,4)) canvas.drawLine(nodeX(0,col),nodeY(0,col),nodeX(11,col),nodeY(11,col),paint)
         for(r in listOf(1,4,7,10)) canvas.drawLine(nodeX(r,0),nodeY(r,0),nodeX(r,4),nodeY(r,4),paint)
         for(col in listOf(0,2,4)) canvas.drawLine(nodeX(5,col),nodeY(5,col),nodeX(6,col),nodeY(6,col),paint)
+        // Parallel rail strokes on the four transverse railway corridors.
+        for(r in listOf(1,4,7,10)) {
+            if (!landscape) {
+                canvas.drawLine(nodeX(r,0),nodeY(r,0)-2.2f*density,nodeX(r,4),nodeY(r,4)-2.2f*density,paint)
+                canvas.drawLine(nodeX(r,0),nodeY(r,0)+2.2f*density,nodeX(r,4),nodeY(r,4)+2.2f*density,paint)
+            } else {
+                canvas.drawLine(nodeX(r,0)-2.2f*density,nodeY(r,0),nodeX(r,4)-2.2f*density,nodeY(r,4),paint)
+                canvas.drawLine(nodeX(r,0)+2.2f*density,nodeY(r,0),nodeX(r,4)+2.2f*density,nodeY(r,4),paint)
+            }
+        }
         paint.style=Paint.Style.FILL
         // Ten round camps, marked with a double ring.
         for((r,col) in campNodes) {
