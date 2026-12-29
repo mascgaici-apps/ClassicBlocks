@@ -350,10 +350,11 @@ class TetrisView(context: Context) : View(context) {
         text(canvas, "SPEED  $speed", sideX, h * .595f, sideSize * .85f)
 
         // Physical-style D-pad on the left and A/B/START keys on the right.
-        val keySize = (unit * .125f).coerceIn(42f, 66f)
-        val keyGap = keySize * .08f
+        // Touch targets are sized from the actual view width (Canvas coordinates are px).
+        // The previous 66px hard cap made keys tiny on high-resolution inner displays.
+        val keySize = (w * .15f).coerceIn(56f, 180f)
         val dCenterX = w * .285f
-        val dCenterY = h * .795f
+        val dCenterY = h * .775f
         upRect = RectF(dCenterX - keySize * .42f, dCenterY - keySize * 1.22f,
             dCenterX + keySize * .42f, dCenterY - keySize * .38f)
         leftRect = RectF(dCenterX - keySize * 1.22f, dCenterY - keySize * .42f,
@@ -365,14 +366,14 @@ class TetrisView(context: Context) : View(context) {
 
         val actionX = w * .735f
         val actionY = h * .775f
-        val actionSize = keySize * .88f
+        val actionSize = keySize * .96f
         rotateRect = RectF(actionX - actionSize * 1.08f, actionY - actionSize * .35f,
             actionX - actionSize * .08f, actionY + actionSize * .65f)
         pauseRect = RectF(actionX + actionSize * .08f, actionY - actionSize * .35f,
             actionX + actionSize * 1.08f, actionY + actionSize * .65f)
-        restartRect = RectF(w * .405f, h * .905f, w * .595f, h * .955f)
+        restartRect = RectF(w * .35f, h * .885f, w * .65f, h * .945f)
 
-        val arrowSize = keySize * .31f
+        val arrowSize = keySize * .34f
         button(canvas, upRect, "▲", arrowSize)
         button(canvas, leftRect, "◀", arrowSize)
         button(canvas, rightRect, "▶", arrowSize)
