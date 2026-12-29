@@ -86,38 +86,100 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         val w = width.toFloat(); val h = height.toFloat()
         val u = min(w, h)
         paint.style = Paint.Style.FILL
-        paint.color = Color.rgb(205, 205, 205)
+        paint.color = Color.rgb(190, 190, 190)
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
         paint.textSize = (u * .060f).coerceIn(22f, 38f)
         canvas.drawText("军 棋", w / 2f, 34f * density + paint.textSize, paint)
-        paint.color = Color.GRAY
+        paint.color = Color.rgb(150, 150, 150)
         paint.textSize = (u * .024f).coerceIn(10f, 15f)
         val modeText = if (mode == Mode.DEPLOY) "布阵军棋" else "翻棋暗棋"
         canvas.drawText("$modeText  ·  ${if (setup) "布阵阶段" else if (gameOver) "对局结束" else if (currentSide == 1) "红方回合" else "蓝方回合"}", w / 2f, 66f * density + paint.textSize, paint)
-        paint.color = Color.LTGRAY; paint.textSize = (u * .021f).coerceIn(9f, 13f); paint.typeface = android.graphics.Typeface.DEFAULT
+        paint.color = Color.rgb(185, 185, 185); paint.textSize = (u * .021f).coerceIn(9f, 13f); paint.typeface = android.graphics.Typeface.DEFAULT
         canvas.drawText(status, w / 2f, 84f * density, paint)
 
-        val topReserve = 92f * density
-        val bottomReserve = 104f * density
-        cell = min((w - 28f * density) / 5f, (h - topReserve - bottomReserve) / 12f).coerceAtLeast(12f)
-        val bw = cell * 5f; val bh = cell * 12f
-        boardLeft = (w - bw) / 2f
-        boardTop = topReserve + ((h - topReserve - bottomReserve) - bh) / 2f
-        for (r in 0..11) for (c in 0..4) {
-            val x = boardLeft + c * cell; val y = boardTop + r * cell
-            val rect = RectF(x, y, x + cell, y + cell); cellRects[r][c] = rect
-            paint.color = if ((r + c) % 2 == 0) Color.rgb(48, 43, 35) else Color.rgb(39, 36, 31)
-            paint.style = Paint.Style.FILL; canvas.drawRect(rect, paint)
-            paint.color = Color.rgb(105, 94, 75); paint.style = Paint.Style.STROKE; paint.strokeWidth = 1f * density
-            canvas.drawRect(rect, paint); paint.style = Paint.Style.FILL
-            if (r == 5 || r == 6) {
-                paint.color = Color.rgb(78, 72, 61); paint.textSize = (cell * .16f).coerceAtLeast(8f)
-                paint.typeface = android.graphics.Typeface.DEFAULT
-                canvas.drawText("行 军 区", rect.centerX(), rect.centerY() + paint.textSize * .35f, paint)
+        val landscape = w > h
+        val topReserve = if (landscape) 58f * density else 96f * density
+        val bottomReserve = if (landscape) 62f * density else 98f * density
+        val usableW = w - 32f * density
+        val usableH = h - topReserve - bottomReserve
+        cell = if (landscape) min(usableW / 11f, usableH / 4f) else min(usableW / 4f, usableH / 11f)
+        cell = cell.coerceAtLeast(10f * density)
+        val boardW = if (landscape) cell * 11f else cell * 4f
+        val boardH = if (landscape) cell * 4f else cell * 11f
+        boardLeft = (w - boardW) / 2f
+        boardTop = topReserve + (usableH - boardH) / 2f
+        fun nodeX(r: Int, col: Int) = boardLeft + (if (landscape) r else col) * cell
+        fun nodeY(r: Int, col: Int) = boardTop + (if (landscape) col else r) * cell
+
+        // Traditional 5 x 12 military-chess route board: intersections, roads,
+        // railway corridors, camps and headquarters rather than checkerboard tiles.
+        paint.color = Color.rgb(31, 31, 31)
+        canvas.drawRoundRect(RectF(boardLeft - cell * .48f, boardTop - cell * .48f,
+            boardLeft + boardW + cell * .48f, boardTop + boardH + cell * .48f),
+            8f * density, 8f * density, paint)
+        paint.color = Color.rgb(116, 116, 116)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.35f * density
+        for (r in 0..11) for (col in 0..4) {
+            val x = nodeX(r, col); val y = nodeY(r, col)
+            if (col < 4) canvas.drawLine(x, y, nodeX(r, col + 1), nodeY(r, col + 1), paint)
+            if (r < 11) canvas.drawLine(x, y, nodeX(r + 1, col), nodeY(r + 1, col), paint)
+        }
+        // Railway tracks are emphasized with parallel rails.
+        paint.color = Color.rgb(158, 158, 158)
+        paint.strokeWidth = 2.7f * density
+        val railCols = listOf(0, 2, 4)
+        for (col in railCols) {
+            val x1 = nodeX(0, col); val y1 = nodeY(0, col)
+            val x2 = nodeX(11, col); val y2 = nodeY(11, col)
+            if (!landscape) {
+                canvas.drawLine(x1 - 2.2f * density, y1, x2 - 2.2f * density, y2, paint)
+                canvas.drawLine(x1 + 2.2f * density, y1, x2 + 2.2f * density, y2, paint)
+            } else {
+                canvas.drawLine(x1, y1 - 2.2f * density, x2, y2 - 2.2f * density, paint)
+                canvas.drawLine(x1, y1 + 2.2f * density, x2, y2 + 2.2f * density, paint)
             }
-            val piece = board[r][c]
-            if (piece != null) drawPiece(canvas, rect, piece, r, c)
+        }
+        // River boundary.
+        paint.color = Color.rgb(92, 92, 92)
+        paint.strokeWidth = 1.2f * density
+        if (!landscape) {
+            canvas.drawLine(boardLeft - cell * .34f, nodeY(5, 0) + cell * .5f, boardLeft + boardW + cell * .34f, nodeY(5, 0) + cell * .5f, paint)
+            canvas.drawLine(boardLeft - cell * .34f, nodeY(6, 0) + cell * .5f, boardLeft + boardW + cell * .34f, nodeY(6, 0) + cell * .5f, paint)
+        } else {
+            canvas.drawLine(nodeX(5, 0) + cell * .5f, boardTop - cell * .34f, nodeX(5, 0) + cell * .5f, boardTop + boardH + cell * .34f, paint)
+            canvas.drawLine(nodeX(6, 0) + cell * .5f, boardTop - cell * .34f, nodeX(6, 0) + cell * .5f, boardTop + boardH + cell * .34f, paint)
+        }
+        paint.style = Paint.Style.FILL
+        // Camps (safe positions) and headquarters are marked at intersections.
+        val camps = listOf(
+            1 to 1, 1 to 3, 2 to 2, 3 to 1, 3 to 3,
+            8 to 1, 8 to 3, 9 to 2, 10 to 1, 10 to 3
+        )
+        for ((r, col) in camps) {
+            val x = nodeX(r, col); val y = nodeY(r, col)
+            paint.color = Color.rgb(94, 94, 94)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * density
+            canvas.drawCircle(x, y, cell * .31f, paint)
+            paint.style = Paint.Style.FILL
+        }
+        val hqs = listOf(0 to 0, 0 to 4, 11 to 0, 11 to 4)
+        for ((r, col) in hqs) {
+            val x = nodeX(r, col); val y = nodeY(r, col)
+            paint.color = Color.rgb(178, 178, 178)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.8f * density
+            canvas.drawRect(x - cell * .34f, y - cell * .34f, x + cell * .34f, y + cell * .34f, paint)
+            paint.style = Paint.Style.FILL
+        }
+        for (r in 0..11) for (col in 0..4) {
+            val x = nodeX(r, col); val y = nodeY(r, col)
+            val hit = RectF(x - cell * .46f, y - cell * .46f, x + cell * .46f, y + cell * .46f)
+            cellRects[r][col] = hit
+            paint.color = Color.rgb(174, 174, 174)
+            canvas.drawCircle(x, y, cell * .065f, paint)
+            val piece = board[r][col]
+            if (piece != null) drawPiece(canvas, hit, piece, r, col)
         }
 
         buttonRects.clear()
@@ -130,8 +192,8 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         var x = (w - total) / 2f
         for (i in labels.indices) {
             val r = RectF(x, y, x + bwButton, y + 38f * density); buttonRects[actions[i]] = r
-            paint.color = Color.rgb(28, 28, 28); canvas.drawRoundRect(r, 7f * density, 7f * density, paint)
-            paint.color = Color.rgb(185, 185, 185); paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.3f * density
+            paint.color = Color.rgb(24, 24, 24); canvas.drawRoundRect(r, 7f * density, 7f * density, paint)
+            paint.color = Color.rgb(145, 145, 145); paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.3f * density
             canvas.drawRoundRect(r, 7f * density, 7f * density, paint); paint.style = Paint.Style.FILL
             paint.textSize = 14f * density; paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
             canvas.drawText(labels[i], r.centerX(), r.centerY() + 5f * density, paint)
@@ -152,7 +214,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
         if (settingsOpen) drawSettings(canvas, w, h)
         if (gameOver) {
             paint.color = 0x99000000.toInt(); canvas.drawRect(0f, 0f, w, h, paint)
-            paint.color = Color.WHITE; paint.textSize = 28f * density; paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            paint.color = Color.rgb(205, 205, 205); paint.textSize = 28f * density; paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
             canvas.drawText(if (winner == 1) "红方胜利" else "蓝方胜利", w / 2f, h / 2f, paint)
             paint.textSize = 14f * density; paint.typeface = android.graphics.Typeface.DEFAULT
             canvas.drawText("点击新局重新开始", w / 2f, h / 2f + 30f * density, paint)
@@ -160,29 +222,43 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
     }
 
     private fun drawPiece(canvas: Canvas, rect: RectF, piece: Piece, r: Int, c: Int) {
-        val show = mode == Mode.DARK && !piece.revealed && !setup || mode == Mode.DEPLOY && !setup && piece.side != currentSide && !piece.revealed
-        val pad = cell * .10f
-        val body = RectF(rect.left + pad, rect.top + pad, rect.right - pad, rect.bottom - pad)
-        if (show) {
-            paint.color = Color.rgb(28, 31, 34); canvas.drawRoundRect(body, cell * .13f, cell * .13f, paint)
-            paint.color = Color.rgb(120, 128, 132); paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.2f * density
-            canvas.drawRoundRect(body, cell * .13f, cell * .13f, paint); paint.style = Paint.Style.FILL
-            paint.color = Color.LTGRAY; paint.textSize = cell * .34f; paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
-            canvas.drawText("军", rect.centerX(), rect.centerY() + paint.textSize * .34f, paint)
+        val hidden = (mode == Mode.DARK && !piece.revealed) ||
+            (mode == Mode.DEPLOY && !setup && piece.side != currentSide && !piece.revealed)
+        val cx = rect.centerX()
+        val cy = rect.centerY()
+        val radius = cell * .39f
+        if (hidden) {
+            paint.color = Color.rgb(25, 25, 25)
+            canvas.drawCircle(cx, cy, radius, paint)
+            paint.color = Color.rgb(174, 174, 174)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f * density
+            canvas.drawCircle(cx, cy, radius, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.rgb(178, 178, 178)
+            paint.textSize = cell * .34f
+            paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText("军", cx, cy + paint.textSize * .34f, paint)
             return
         }
-        val red = piece.side == 1
-        paint.color = if (red) Color.rgb(76, 27, 25) else Color.rgb(24, 39, 51)
-        canvas.drawRoundRect(body, cell * .13f, cell * .13f, paint)
-        paint.color = if (red) Color.rgb(232, 112, 100) else Color.rgb(123, 180, 210)
-        paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.7f * density
-        canvas.drawRoundRect(body, cell * .13f, cell * .13f, paint); paint.style = Paint.Style.FILL
-        paint.color = if (red) Color.rgb(255, 205, 190) else Color.rgb(210, 232, 245)
-        paint.textSize = (cell * .28f).coerceAtLeast(8f); paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
-        canvas.drawText(piece.label, rect.centerX(), rect.centerY() + paint.textSize * .34f, paint)
+        val isLight = piece.side == 1
+        paint.color = if (isLight) Color.rgb(184, 184, 184) else Color.rgb(37, 37, 37)
+        canvas.drawCircle(cx, cy, radius, paint)
+        paint.color = if (isLight) Color.rgb(28, 28, 28) else Color.rgb(190, 190, 190)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f * density
+        canvas.drawCircle(cx, cy, radius, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = if (isLight) Color.rgb(25, 25, 25) else Color.rgb(205, 205, 205)
+        paint.textSize = (cell * if (piece.label.length >= 3) .205f else .27f).coerceAtLeast(7f * density)
+        paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(piece.label, cx, cy + paint.textSize * .34f, paint)
         if (r == selectedR && c == selectedC) {
-            paint.color = Color.YELLOW; paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f * density
-            canvas.drawRoundRect(RectF(rect.left + 2f, rect.top + 2f, rect.right - 2f, rect.bottom - 2f), 5f, 5f, paint)
+            paint.color = Color.rgb(220, 220, 220)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2.8f * density
+            canvas.drawCircle(cx, cy, radius + 3f * density, paint)
             paint.style = Paint.Style.FILL
         }
     }
@@ -190,7 +266,7 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
     private fun drawSettings(canvas: Canvas, w: Float, h: Float) {
         paint.color = 0xE8000000.toInt(); canvas.drawRect(0f, 0f, w, h, paint)
         val box = RectF(w * .10f, h * .32f, w * .90f, h * .68f)
-        paint.color = Color.rgb(35, 35, 35); canvas.drawRoundRect(box, 12f * density, 12f * density, paint)
+        paint.color = Color.rgb(26, 26, 26); canvas.drawRoundRect(box, 12f * density, 12f * density, paint)
         paint.color = Color.WHITE; paint.textSize = 20f * density; paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
         canvas.drawText("军棋设置", w / 2f, box.top + 38f * density, paint)
         val options = listOf("布阵军棋（默认）", "翻棋暗棋", "关闭")
