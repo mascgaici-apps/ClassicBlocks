@@ -75,7 +75,6 @@ class TetrisView(context: Context) : View(context) {
     private var resizingControl = -1
     private var pinchStartDistance = 0f
     private var pinchStartScale = 1f
-    private var coverButtonShape = context.getSharedPreferences("game", Context.MODE_PRIVATE).getInt("cover_button_shape", 0).coerceIn(0, 2)
     private var dragOffsetX = 0f
     private var dragOffsetY = 0f
     private var customControlEdit = false
@@ -376,6 +375,38 @@ class TetrisView(context: Context) : View(context) {
 
         drawBoard(canvas)
 
+        // The cover layout has a dedicated NEXT preview opposite the control cluster.
+        val previewCenterX = if (controlsOnLeft) w * .82f else w * .18f
+        val previewTop = boardTop + boardHeight * .12f
+        val previewWidth = w * .17f
+        val previewHeight = h * .22f
+        val previewRect = RectF(previewCenterX-previewWidth/2f, previewTop,
+            previewCenterX+previewWidth/2f, previewTop+previewHeight)
+        paint.color = Color.rgb(18,18,18)
+        paint.style = Paint.Style.FILL
+        canvas.drawRoundRect(previewRect, 7f, 7f, paint)
+        paint.color = gray
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.5f
+        canvas.drawRoundRect(previewRect, 7f, 7f, paint)
+        paint.style = Paint.Style.FILL
+        val previewTextSize = (unit * .032f).coerceIn(11f,17f)
+        text(canvas,"NEXT",previewCenterX,previewRect.top+previewTextSize*1.25f,previewTextSize,Paint.Align.CENTER)
+        val previewCell = minOf(previewWidth/4.8f, previewHeight/5.8f)
+        val nextMinX = shapes[nextType].minOf { it[0] }
+        val nextMaxX = shapes[nextType].maxOf { it[0] }
+        val nextMinY = shapes[nextType].minOf { it[1] }
+        val nextMaxY = shapes[nextType].maxOf { it[1] }
+        val nextShapeW = (nextMaxX-nextMinX+1)*previewCell
+        val nextShapeH = (nextMaxY-nextMinY+1)*previewCell
+        val nextStartX = previewCenterX-nextShapeW/2f
+        val nextStartY = previewRect.top+previewTextSize*1.8f+
+            (previewHeight-previewTextSize*2f-nextShapeH)/2f
+        shapes[nextType].forEach { block ->
+            drawMini(canvas,nextStartX+(block[0]-nextMinX)*previewCell,
+                nextStartY+(block[1]-nextMinY)*previewCell,previewCell*.9f)
+        }
+
         // Cover-screen controls live together on one configurable side.
         val sideButtonW = w * .205f
         val sideButtonH = (h * .073f).coerceIn(31f, 54f)
@@ -388,9 +419,9 @@ class TetrisView(context: Context) : View(context) {
             val defaultCenterX = sideX + sideButtonW/2f
             val defaultCenterY = top + sideButtonH/2f
             val center = controlCenter(5+i,w,h,defaultCenterX/w,defaultCenterY/h)
-            val scale = controlScale(5+i)
-            RectF(center.first-sideButtonW*scale/2f,center.second-sideButtonH*scale/2f,
-                center.first+sideButtonW*scale/2f,center.second+sideButtonH*scale/2f)
+            val diameter = sideButtonH * controlScale(5+i)
+            RectF(center.first-diameter/2f,center.second-diameter/2f,
+                center.first+diameter/2f,center.second+diameter/2f)
         }
         for(i in 0..7) controlDragRects[5+i]=RectF(rects[i])
         leftRect = rects[0]
@@ -410,18 +441,7 @@ class TetrisView(context: Context) : View(context) {
                 "B" -> "落下"
                 else -> label
             }
-            if (coverButtonShape == 0) {
-                drawRoundKey(canvas, rects[i], display, minOf(rects[i].width(), rects[i].height()) * .48f)
-            } else if (coverButtonShape == 1) {
-                paint.color = black; paint.style = Paint.Style.FILL
-                canvas.drawRect(rects[i], paint)
-                paint.color = gray; paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f
-                canvas.drawRect(rects[i], paint); paint.style = Paint.Style.FILL
-                text(canvas, display, rects[i].centerX(), rects[i].centerY()+buttonSize*.34f,
-                    buttonSize*if(label.length>1).72f else 1f, Paint.Align.CENTER)
-            } else {
-                button(canvas, rects[i], display, buttonSize * if (label.length > 1) .72f else 1f)
-            }
+            drawRoundKey(canvas, rects[i], display, rects[i].width() * .48f)
         }
         if (customControlEdit) {
             paint.color=gray
@@ -432,7 +452,7 @@ class TetrisView(context: Context) : View(context) {
             paint.style=Paint.Style.FILL
             controlEditDoneRect=RectF(w*.76f,h*.025f,w*.95f,h*.085f)
             button(canvas,controlEditDoneRect,"完成",titleSize*.55f)
-            text(canvas,"拖动移动；双指捏合缩放；点按按键切换形状",w*.5f,h*.12f,titleSize*.40f,Paint.Align.CENTER)
+            text(canvas,"拖动移动；双指捏合缩放按键",w*.5f,h*.12f,titleSize*.42f,Paint.Align.CENTER)
         }
 
         val speedY = h * .925f
