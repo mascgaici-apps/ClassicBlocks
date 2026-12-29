@@ -172,8 +172,22 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             }
         }
 
+        // Show the exact landing footprint on the board whenever the current
+        // finger position maps to a legal placement. This is the same origin
+        // used on release, so the preview and committed result cannot diverge.
         if (dragging && selected >= 0) {
-            val p = pieces[selected]
+            val p = pieces.getOrNull(selected)
+            val landing = preview
+            if (p != null && landing != null && fits(p, landing.first, landing.second)) {
+                p.cells.forEach { (r,c) ->
+                    val x = boardRect.left + (landing.second + c) * cell
+                    val y = boardRect.top + (landing.first + r) * cell
+                    val rect = RectF(x + gap/2, y + gap/2, x + cell - gap/2, y + cell - gap/2)
+                    drawBlockCell(canvas, rect, true)
+                }
+            }
+            // Keep the selected piece attached to the finger while the board
+            // ghost communicates exactly where it will land.
             if (p != null) {
                 val (rows, cols) = dims(p)
                 val unit = min(cell * .78f, 27f*d)
@@ -208,22 +222,33 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         }
     }
 
-    /** Beveled, nested-square cells give each block the classic handheld/Tetris "回字形" look. */
+    /** Match TetrisView's recessed LCD block: pale rim, gray channel, black center. */
     private fun drawBlockCell(canvas: Canvas, rect: RectF, ghost: Boolean, highlighted: Boolean = false) {
+        val size = min(rect.width(), rect.height()).coerceAtLeast(1f)
+        val inset = max(0.8f*d, size*.075f)
+        val outer = RectF(rect.left+inset, rect.top+inset, rect.right-inset, rect.bottom-inset)
+        val radius = max(1f*d, size*.08f)
         paint.style = Paint.Style.FILL
-        paint.color = if (ghost) Color.rgb(105,105,105) else Color.rgb(150,150,150)
-        canvas.drawRect(rect, paint)
-        val inset = max(1f*d, rect.width()*.12f)
-        val inner = RectF(rect.left+inset, rect.top+inset, rect.right-inset, rect.bottom-inset)
-        paint.color = if (ghost) Color.rgb(145,145,145) else if (highlighted) Color.rgb(235,235,235) else Color.rgb(205,205,205)
-        canvas.drawRect(inner, paint)
-        paint.color = if (ghost) Color.LTGRAY else Color.WHITE
-        paint.strokeWidth = max(1f*d, rect.width()*.045f)
-        canvas.drawLine(inner.left, inner.top, inner.right, inner.top, paint)
-        canvas.drawLine(inner.left, inner.top, inner.left, inner.bottom, paint)
-        paint.color = Color.rgb(75,75,75)
-        canvas.drawLine(inner.left, inner.bottom, inner.right, inner.bottom, paint)
-        canvas.drawLine(inner.right, inner.top, inner.right, inner.bottom, paint)
+        paint.color = if (ghost) Color.rgb(115,115,115) else Color.rgb(175,175,175)
+        canvas.drawRoundRect(outer, radius, radius, paint)
+        val channelInset = max(1f*d, size*.16f)
+        val channel = RectF(outer.left+channelInset, outer.top+channelInset,
+            outer.right-channelInset, outer.bottom-channelInset)
+        paint.color = if (ghost) Color.rgb(75,75,75) else Color.rgb(88,88,88)
+        canvas.drawRoundRect(channel, radius*.55f, radius*.55f, paint)
+        val centerInset = max(1f*d, size*.23f)
+        val center = RectF(outer.left+centerInset, outer.top+centerInset,
+            outer.right-centerInset, outer.bottom-centerInset)
+        paint.color = if (ghost) Color.rgb(35,35,35) else Color.BLACK
+        canvas.drawRoundRect(center, radius*.35f, radius*.35f, paint)
+        paint.color = if (ghost) Color.rgb(155,155,155) else Color.rgb(175,175,175)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = max(.45f*d, size*.018f)
+        val detail = RectF(center.left+size*.035f, center.top+size*.035f,
+            center.right-size*.035f, center.bottom-size*.035f)
+        if (detail.width() > 1f*d && detail.height() > 1f*d) {
+            canvas.drawRoundRect(detail, radius*.22f, radius*.22f, paint)
+        }
         paint.style = Paint.Style.FILL
     }
 
@@ -250,16 +275,29 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         return row to col
     }
 
+    private fun updateLandingPreview(x: Float, y: Float) {
+        val piece = pieces.getOrNull(selected)
+        val target = boardCell(x,y)
+        preview = if (piece != null && target != null) {
+            val origin = placementOrigin(piece,target)
+            if (fits(piece,origin.first,origin.second)) origin else null
+        } else null
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when(event.action) {
             MotionEvent.ACTION_DOWN -> {
-                downX=event.x;downY=event.y;dragX=event.x;dragY=event.y;dragging=false
+                downX=event.x;downY=event.y;dragX=event.x;dragY=event.y;dragging=false;preview=null
                 if (homeRect.contains(event.x,event.y)||restartRect.contains(event.x,event.y)||continueRect.contains(event.x,event.y)) return true
-                for(i in 0..2) if(trayRects[i].contains(event.x,event.y)&&pieces[i]!=null) { selected=i;dragging=true;invalidate();return true }
+                for(i in 0..2) if(trayRects[i].contains(event.x,event.y)&&pieces[i]!=null) { selected=i;dragging=true;updateLandingPreview(event.x,event.y);invalidate();return true }
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                if(selected>=0&&pieces[selected]!=null) { dragging=true;dragX=event.x;dragY=event.y;invalidate() }
+                if(selected>=0&&pieces[selected]!=null) {
+                    dragging=true;dragX=event.x;dragY=event.y
+                    updateLandingPreview(event.x,event.y)
+                    invalidate()
+                }
                 return true
             }
             MotionEvent.ACTION_UP -> {
@@ -272,12 +310,12 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                 if(mode == "timed" && remainingSeconds() <= 0) { timeExpired = true; gameOver = true; invalidate() }
                 if(gameOver || levelComplete)return true
                 if(selected>=0&&pieces[selected]!=null) {
-                    val cellPos=boardCell(event.x,event.y)
-                    if(cellPos!=null) {
-                        val p=pieces[selected]!!
-                        val (row,col)=placementOrigin(p,cellPos)
-                        if(fits(p,row,col)) place(selected,row,col)
-                    } else if(!trayRects[selected].contains(event.x,event.y)) { selected=-1 }
+                    // Refresh once with ACTION_UP coordinates, then commit the
+                    // exact same legal landing origin that was previewed.
+                    updateLandingPreview(event.x,event.y)
+                    val landing=preview
+                    if(landing!=null) place(selected,landing.first,landing.second)
+                    else if(!trayRects[selected].contains(event.x,event.y)) { selected=-1 }
                 } else {
                     trayRects.forEachIndexed { i,r -> if(r.contains(event.x,event.y)&&pieces[i]!=null) selected=i }
                     val pos=boardCell(event.x,event.y)
@@ -287,7 +325,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                         if(fits(p,row,col)) place(selected,row,col)
                     }
                 }
-                dragging=false;invalidate();return true
+                dragging=false;preview=null;invalidate();return true
             }
         }
         return true
