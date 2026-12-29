@@ -10,9 +10,10 @@ class MainActivity:Activity(){
  private fun showSelect(){currentGame=null;setContentView(GameSelectView(this){game->when(game){
   "tetris"->{currentGame="tetris";setContentView(TetrisView(this))}
   "gomoku"->{currentGame="gomoku";setContentView(GomokuView(this){showSelect()})}
+  "snake"->{currentGame="snake";setContentView(SnakeView(this){showSelect()})}
  }})}
  override fun onBackPressed(){if(currentGame!=null)showSelect()else super.onBackPressed()}
- override fun onPause(){contentRoot()?.let{if(it is TetrisView)it.pauseForLifecycle()};super.onPause()}
- override fun onResume(){super.onResume();contentRoot()?.let{if(it is TetrisView)it.resumeForLifecycle()}}
+ override fun onPause(){contentRoot()?.let{when(it){is TetrisView->it.pauseForLifecycle();is SnakeView->it.pauseForLifecycle()}};super.onPause()}
+ override fun onResume(){super.onResume();contentRoot()?.let{when(it){is TetrisView->it.resumeForLifecycle();is SnakeView->it.resumeForLifecycle()}}}
  private fun contentRoot():View?=(window.decorView.findViewById<View>(android.R.id.content) as? ViewGroup)?.getChildAt(0)
 }
