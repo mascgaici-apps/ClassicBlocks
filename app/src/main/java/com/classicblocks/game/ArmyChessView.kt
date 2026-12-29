@@ -407,7 +407,11 @@ class ArmyChessView(context: Context, private val onBack: () -> Unit) : View(con
 
     private fun roadAdjacent(r1: Int, c1: Int, r2: Int, c2: Int): Boolean {
         val dr = kotlin.math.abs(r2-r1); val dc = kotlin.math.abs(c2-c1)
-        if (dr + dc == 1) return true
+        if (dr + dc == 1) {
+            // The two mountain gaps interrupt the central north-south road.
+            if (dc == 0 && minOf(r1,r2) == 5 && c1 in listOf(1,3)) return false
+            return true
+        }
         return dr == 1 && dc == 1 && (isCamp(r1,c1) || isCamp(r2,c2))
     }
 
