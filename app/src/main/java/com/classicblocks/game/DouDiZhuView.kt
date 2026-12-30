@@ -28,6 +28,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
     private var landlord=-1; private var turn=0; private var lastPlay:PokerPlay?=null; private var lastPlayer=-1
     private var passes=0; private var phase=0 // 0 setup, 1 bid, 2 play, 3 over
     private var message="选择牌数，开始游戏"; private var winner=-1; private var score=0
+    private var countTrackerEnabled=false; private val playedHistory=mutableListOf<PokerCard>()
     private val buttons=mutableMapOf<String,RectF>(); private val cardRects=mutableListOf<RectF>()
     private val ranks= listOf("3","4","5","6","7","8","9","10","J","Q","K","A","2","小王","大王")
     private val suits=listOf("♠","♥","♣","♦")
@@ -45,14 +46,22 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
         super.onDraw(c);c.drawColor(Color.BLACK);buttons.clear();cardRects.clear()
         val w=width.toFloat();val h=height.toFloat();val u=min(w,h);val small=u*.035f
         text(c,"经典斗地主",w/2,h*.075f,u*.065f)
+        if(phase==4){
+            text(c,"游戏设置",w/2,h*.20f,u*.075f)
+            text(c,"记牌器：${if(countTrackerEnabled) "开启" else "关闭"}",w/2,h*.38f,small,gray)
+            button(c,"tracker",if(countTrackerEnabled) "关闭记牌器" else "开启记牌器",RectF(w*.25f,h*.46f,w*.75f,h*.46f+48*density),countTrackerEnabled)
+            button(c,"settingsBack","返回",RectF(w*.30f,h*.62f,w*.70f,h*.62f+48*density))
+            return
+        }
         if(phase==0){
             text(c,"浅灰牌桌 · 黑灰扑克牌",w/2,h*.16f,small,Color.GRAY)
             val bw=min(w*.32f,170f*density);val bh=48f*density
             button(c,"deck1","一副牌",RectF(w/2-bw-10*density,h*.38f,w/2-10*density,h*.38f+bh),deckCount==1)
             button(c,"deck2","两副牌",RectF(w/2+10*density,h*.38f,w/2+bw+10*density,h*.38f+bh),deckCount==2)
             text(c,if(deckCount==1)"54 张牌 · 三人玩法" else "108 张牌 · 三人玩法",w/2,h*.55f,small,Color.GRAY)
-            button(c,"start","开始发牌",RectF(w*.30f,h*.68f,w*.70f,h*.68f+bh))
-            button(c,"exit","返回游戏列表",RectF(w*.30f,h*.68f+bh+12*density,w*.70f,h*.68f+bh*2+12*density))
+            button(c,"start","开始发牌",RectF(w*.30f,h*.64f,w*.70f,h*.64f+bh))
+            button(c,"settings","游戏设置",RectF(w*.30f,h*.64f+bh+10*density,w*.70f,h*.64f+bh*2+10*density))
+            button(c,"exit","返回游戏列表",RectF(w*.30f,h*.64f+bh*2+20*density,w*.70f,h*.64f+bh*3+20*density))
             return
         }
         text(c,"地主：${if(landlord<0)"待定" else seatName(landlord)}    牌数：${deckCount}副",w/2,h*.13f,small,Color.GRAY)
@@ -66,9 +75,13 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             button(c,"pass","不叫",RectF(w*.52f,h*.43f,w*.82f,h*.43f+48*density))
         } else {
             lastPlay?.let{play->
-                text(c,"${seatName(lastPlayer)}：${play.name()}",w/2,h*.39f,small)
-                drawPlayedCards(c,play.cards,w/2,h*.47f,w)
+                val aiSeat=lastPlayer==1||lastPlayer==2
+                val px=if(lastPlayer==1)w*.18f else if(lastPlayer==2)w*.82f else w/2
+                val py=if(aiSeat)h*.43f else h*.47f
+                text(c,"${seatName(lastPlayer)}：${play.name()}",px,if(aiSeat)h*.405f else h*.39f,small)
+                drawPlayedCards(c,play.cards,px,py,if(aiSeat)w*.42f else w)
             } ?: text(c,"首轮出牌",w/2,h*.43f,small)
+            if(countTrackerEnabled && phase==2) drawCardCounter(c,w,h)
             if(phase==2 && turn==0){
                 button(c,"play","出牌",RectF(w*.40f,h*.56f,w*.60f,h*.56f+44*density))
                 button(c,"hint","提示",RectF(w*.64f,h*.56f,w*.80f,h*.56f+44*density))
@@ -96,13 +109,29 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             val step=if(rowCount<=1)0f else (w-12*density-cardW)/(rowCount-1).coerceAtLeast(1)
             val total=cardW+(rowCount-1).coerceAtLeast(0)*step;val left=(w-total)/2
             val lift=if(i in selected)8*density else 0f
-            val top=areaTop+row*(cardH+8*density)+lift
+            val top=areaTop+row*(cardH+8*density)-lift
             val r=RectF(left+col*step,top,left+col*step+cardW,top+cardH);cardRects.add(r)
             paint.color=if(i in selected)gray else Color.rgb(225,225,220);paint.style=Paint.Style.FILL;c.drawRoundRect(r,4*density,4*density,paint)
             paint.color=Color.DKGRAY;paint.style=Paint.Style.STROKE;paint.strokeWidth=1*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
             val card=hand[i]
             text(c,card.label,r.left+4*density,r.top+15*density,if(card.rank>=16)9*density else 11*density,dark,Paint.Align.LEFT)
             if(card.rank<16)text(c,suits[card.suit],r.left+4*density,r.top+29*density,10*density,dark,Paint.Align.LEFT)
+        }
+    }
+    private fun drawCardCounter(c:Canvas,w:Float,h:Float){
+        val ranksToShow=(3..15).toList()+listOf(16,17)
+        val cellW=(w-16*density)/ranksToShow.size
+        val y=h*.615f
+        text(c,"记牌器 · 未见牌数",w/2,y-8*density,10*density,gray)
+        ranksToShow.forEachIndexed{index,rank->
+            val total=deckCount*if(rank>=16)1 else 4
+            val inHand=hands[0].count{it.rank==rank}
+            val played=playedHistory.count{it.rank==rank}
+            val remain=(total-inHand-played).coerceAtLeast(0)
+            val label=when(rank){14->"A";15->"2";16->"小";17->"大";else->rank.toString()}
+            val x=8*density+cellW*(index+.5f)
+            text(c,label,x,y+8*density,9*density,dark)
+            text(c,remain.toString(),x,y+20*density,9*density,gray)
         }
     }
     private fun drawHiddenHand(c:Canvas,cx:Float,top:Float,count:Int){
@@ -139,7 +168,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
         val each=(deck.size-3)/3
         for(i in 0 until each*3)hands[i%3].add(deck[i])
         for(i in each*3 until deck.size)bottom.add(deck[i])
-        hands.forEach{it.sortWith(cardComparator)};selected.clear();landlord=-1;lastPlay=null;passes=0;turn=0;winner=-1;phase=1;message="轮到你决定是否叫地主";invalidate()
+        hands.forEach{it.sortWith(cardComparator)};selected.clear();playedHistory.clear();landlord=-1;lastPlay=null;passes=0;turn=0;winner=-1;phase=1;message="轮到你决定是否叫地主";invalidate()
     }
     private fun classify(cards:List<PokerCard>):PokerPlay?{
         if(cards.isEmpty())return null
@@ -206,7 +235,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
         val play=classify(cards)
         if(play==null){message="这组牌型不符合规则";invalidate();return}
         if(!beats(play,lastPlay)){message="这组牌不能压过上家";invalidate();return}
-        removeCards(0,cards);lastPlay=play;lastPlayer=0;selected.clear();passes=0
+        removeCards(0,cards);playedHistory.addAll(cards);lastPlay=play;lastPlayer=0;selected.clear();passes=0
         if(hands[0].isEmpty()){finish(0);return};turn=1;message="你出了${play.name()}";invalidate();postDelayed({aiTurn()},550)
     }
     private fun passHuman(){if(lastPlay==null||lastPlayer==0){message="当前由你领出，不能不要";invalidate();return};selected.clear();passes++;turn=1;message="你选择不要";invalidate();postDelayed({aiTurn()},500)}
@@ -215,7 +244,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
         val player=turn;val target=if(lastPlayer==player)null else lastPlay
         val choice=chooseAi(hands[player],target)
         if(choice==null){passes++;message="${seatName(player)} 不要"}else{
-            val play=classify(choice)!!;removeCards(player,choice);lastPlay=play;lastPlayer=player;passes=0;message="${seatName(player)} 出了${play.name()}"
+            val play=classify(choice)!!;removeCards(player,choice);playedHistory.addAll(choice);lastPlay=play;lastPlayer=player;passes=0;message="${seatName(player)} 出了${play.name()}"
             if(hands[player].isEmpty()){finish(player);return}
         }
         if(passes>=2){turn=lastPlayer;lastPlay=null;passes=0;message="${seatName(turn)} 获得新一轮出牌权"}else turn=(player+1)%3
@@ -225,7 +254,8 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
     override fun onTouchEvent(e:MotionEvent):Boolean{
         if(e.action!=MotionEvent.ACTION_UP)return true
         val x=e.x;val y=e.y
-        if(phase==0){when{buttons["deck1"]?.contains(x,y)==true->deckCount=1;buttons["deck2"]?.contains(x,y)==true->deckCount=2;buttons["start"]?.contains(x,y)==true->{newGame();return true};buttons["exit"]?.contains(x,y)==true->{onExit();return true}};invalidate();return true}
+        if(phase==4){when{buttons["tracker"]?.contains(x,y)==true->countTrackerEnabled=!countTrackerEnabled;buttons["settingsBack"]?.contains(x,y)==true->phase=0};invalidate();return true}
+        if(phase==0){when{buttons["deck1"]?.contains(x,y)==true->deckCount=1;buttons["deck2"]?.contains(x,y)==true->deckCount=2;buttons["start"]?.contains(x,y)==true->{newGame();return true};buttons["settings"]?.contains(x,y)==true->{phase=4;invalidate();return true};buttons["exit"]?.contains(x,y)==true->{onExit();return true}};invalidate();return true}
         if(phase==1){when{buttons["call"]?.contains(x,y)==true->bid(true);buttons["pass"]?.contains(x,y)==true->bid(false)};return true}
         if(phase==3){when{buttons["again"]?.contains(x,y)==true->newGame();buttons["exit"]?.contains(x,y)==true->onExit()};return true}
         if(phase==2&&turn==0){
