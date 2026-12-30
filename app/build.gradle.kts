@@ -17,8 +17,8 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 46
-        versionName = "1.45"
+        versionCode = 47
+        versionName = "1.46"
         // 1.44 uses the verified full classic shape set and unified stage visuals.
     }
     buildTypes {
