@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 72
-        versionName = "1.71"
-        // 1.71 resolves multiple discard wins correctly and keeps blood-battle rounds active.
+        versionCode = 73
+        versionName = "1.72"
+        // 1.72 separates true draw eligibility from the post-claim discard state.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
