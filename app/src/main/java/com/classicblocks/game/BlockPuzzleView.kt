@@ -332,9 +332,14 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     }
 
     private fun boardCell(x: Float, y: Float): Pair<Int,Int>? {
-        if (!boardRect.contains(x,y)) return null
-        val c=floor((x-boardRect.left)/cell).toInt();val r=floor((y-boardRect.top)/cell).toInt()
-        return if(r in 0..9&&c in 0..9) r to c else null
+        // Start showing a legal landing ghost before the finger reaches the board.
+        // A two-cell approach margin makes placement feel less exacting on the small cover display.
+        val margin = cell * 2.4f
+        if (x < boardRect.left - margin || x > boardRect.right + margin ||
+            y < boardRect.top - margin || y > boardRect.bottom + margin) return null
+        val c=floor((x-boardRect.left)/cell).toInt().coerceIn(0,9)
+        val r=floor((y-boardRect.top)/cell).toInt().coerceIn(0,9)
+        return r to c
     }
 
     // Convert the finger's target cell into a legal top-left origin. Clamp by the
@@ -387,7 +392,9 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             }
             MotionEvent.ACTION_MOVE -> {
                 if(selected>=0&&pieces[selected]!=null) {
-                    dragging=true;dragX=event.x;dragY=event.y
+                    // Follow every motion sample; avoid waiting for a large drag threshold.
+                    dragging=true
+                    dragX=event.x;dragY=event.y
                     updateLandingPreview(event.x,event.y)
                     invalidate()
                 }
@@ -419,6 +426,13 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                     }
                 }
                 dragging=false;preview=null;invalidate();return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                dragging=false
+                preview=null
+                selected=-1
+                invalidate()
+                return true
             }
         }
         return true
