@@ -320,7 +320,9 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             if (p != null) {
                 val (rows, cols) = dims(p)
                 val unit = cell * .96f
-                val left = dragX - cols*unit*dragAnchorX; val top = dragY - rows*unit*dragAnchorY
+                val (left, top) = BlockPuzzleDragGeometry.floatingOrigin(
+                    dragX, dragY, rows, cols, unit, dragAnchorX, dragAnchorY
+                )
                 p.cells.forEach { (r,c) ->
                     val rect=RectF(left+c*unit,top+r*unit,left+(c+1)*unit,top+(r+1)*unit)
                     drawBlockCell(canvas, rect, true)
@@ -424,8 +426,9 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         val target = piece?.let {
             val (rows, cols) = dims(it)
             val dragUnit = cell * .96f
-            val centerX = x + (0.5f - dragAnchorX) * cols * dragUnit
-            val centerY = y + (0.5f - dragAnchorY) * rows * dragUnit
+            val (centerX, centerY) = BlockPuzzleDragGeometry.previewCenter(
+                x, y, rows, cols, dragUnit, dragAnchorX, dragAnchorY
+            )
             boardCell(centerX, centerY)
         }
         preview = if (piece != null && target != null) {
@@ -473,13 +476,10 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                     val trayUnit=min(min(box.width()/(cols+1.0f),box.height()/(rows+1.0f)),27f*d)
                     val pieceLeft=box.centerX()-cols*trayUnit/2f
                     val pieceTop=box.centerY()-rows*trayUnit/2f
-                    // Grip the bottom edge of the lowest block, not the
-                    // bounding-box center. The piece therefore sits above the thumb.
-                    val lowestRow = piece.cells.maxOf { it.first }
-                    val bottomCells = piece.cells.filter { it.first == lowestRow }
-                    val gripCell = bottomCells.minBy { kotlin.math.abs(it.second + 0.5f - cols / 2f) }
-                    dragAnchorX = (gripCell.second + 0.5f) / cols.toFloat()
-                    // Keep a three-cell gap from the lowest block to the finger.\n                    // The same anchor drives the floating piece and landing preview.\n                    dragAnchorY = (gripCell.first + 4f) / rows.toFloat()
+                    // Both regular modes use the exact same grab point as stage mode.
+                    val anchor = BlockPuzzleDragGeometry.grabAnchor(piece.cells)
+                    dragAnchorX = anchor.first
+                    dragAnchorY = anchor.second
                     dragging=true
                     updateLandingPreview(event.x,event.y)
                     postInvalidateOnAnimation()
