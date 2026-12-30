@@ -22,7 +22,7 @@ private data class PokerPlay(val kind:Int,val count:Int,val high:Int,val cards:L
 class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     private val gray=Color.rgb(190,190,190); private val dark=Color.rgb(20,20,20)
-    private val red=Color.rgb(125,35,35); private val density=resources.displayMetrics.density
+    private val density=resources.displayMetrics.density
     private var deckCount=1; private var hands=Array(3){mutableListOf<PokerCard>()}
     private var bottom=mutableListOf<PokerCard>(); private var selected=mutableSetOf<Int>()
     private var landlord=-1; private var turn=0; private var lastPlay:PokerPlay?=null; private var lastPlayer=-1
@@ -58,14 +58,17 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
         text(c,"地主：${if(landlord<0)"待定" else seatName(landlord)}    牌数：${deckCount}副",w/2,h*.13f,small,Color.GRAY)
         text(c,"电脑甲  ${hands[1].size}张",w*.18f,h*.23f,small)
         text(c,"电脑乙  ${hands[2].size}张",w*.82f,h*.23f,small)
-        text(c,message,w/2,h*.32f,small,if(phase==3)gray else Color.LTGRAY)
+        drawHiddenHand(c,w*.18f,h*.27f,hands[1].size)
+        drawHiddenHand(c,w*.82f,h*.27f,hands[2].size)
+        text(c,message,w/2,h*.32f,small,gray)
         if(phase==1){
             button(c,"call","叫地主",RectF(w*.18f,h*.43f,w*.48f,h*.43f+48*density))
             button(c,"pass","不叫",RectF(w*.52f,h*.43f,w*.82f,h*.43f+48*density))
         } else {
             lastPlay?.let{play->
-                text(c,"${seatName(lastPlayer)}：${play.name()}（${play.cards.joinToString(" ") { it.label }}）",w/2,h*.40f,small)
-            } ?: text(c,"首轮出牌",w/2,h*.40f,small)
+                text(c,"${seatName(lastPlayer)}：${play.name()}",w/2,h*.39f,small)
+                drawPlayedCards(c,play.cards,w/2,h*.47f,w)
+            } ?: text(c,"首轮出牌",w/2,h*.43f,small)
             if(phase==2 && turn==0){
                 button(c,"play","出牌",RectF(w*.40f,h*.56f,w*.60f,h*.56f+44*density))
                 button(c,"hint","提示",RectF(w*.64f,h*.56f,w*.80f,h*.56f+44*density))
@@ -81,26 +84,53 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
     }
     private fun seatName(i:Int)=when(i){0->"你";1->"电脑甲";else->"电脑乙"}
     private fun drawHand(c:Canvas,w:Float,h:Float){
-        val hand=hands[0].sortedWith(cardComparator);val areaTop=h*.69f;val areaBottom=h*.98f
+        val hand=hands[0].sortedWith(cardComparator);val areaTop=h*.69f;val areaBottom=h*.985f
         text(c,"你的手牌  ${hand.size} 张",w/2,areaTop-8*density,13*density,Color.GRAY)
         val rows=if(hand.size>20)2 else 1
         val perRow=(hand.size+rows-1)/rows
-        val cardW=min(42*density,(w-24*density)/max(1,perRow).toFloat())
-        val cardH=min(if(rows==2)43*density else 70*density,(areaBottom-areaTop-8*density*(rows-1))/rows)
+        val cardW=min(58*density,(w-12*density)/max(1,perRow).toFloat())
+        val cardH=min(if(rows==2)48*density else 76*density,(areaBottom-areaTop-5*density*(rows-1))/rows)
         for(i in hand.indices){
             val row=i/perRow;val col=i%perRow
             val rowCount=min(perRow,hand.size-row*perRow)
-            val step=if(rowCount<=1)0f else min(cardW*.72f,(w-24*density-cardW)/(rowCount-1))
+            val step=if(rowCount<=1)0f else (w-12*density-cardW)/(rowCount-1).coerceAtLeast(1)
             val total=cardW+(rowCount-1).coerceAtLeast(0)*step;val left=(w-total)/2
             val lift=if(i in selected)8*density else 0f
             val top=areaTop+row*(cardH+8*density)+lift
             val r=RectF(left+col*step,top,left+col*step+cardW,top+cardH);cardRects.add(r)
             paint.color=if(i in selected)gray else Color.rgb(225,225,220);paint.style=Paint.Style.FILL;c.drawRoundRect(r,4*density,4*density,paint)
             paint.color=Color.DKGRAY;paint.style=Paint.Style.STROKE;paint.strokeWidth=1*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
-            val card=hand[i];val ink=if(card.suit==1||card.suit==3||card.rank>=16)red else dark
-            text(c,card.label,r.left+3*density,r.top+13*density,if(card.rank>=16)8*density else 10*density,ink,Paint.Align.LEFT)
-            if(card.rank<16)text(c,suits[card.suit],r.left+3*density,r.top+25*density,9*density,ink,Paint.Align.LEFT)
+            val card=hand[i]
+            text(c,card.label,r.left+4*density,r.top+15*density,if(card.rank>=16)9*density else 11*density,dark,Paint.Align.LEFT)
+            if(card.rank<16)text(c,suits[card.suit],r.left+4*density,r.top+29*density,10*density,dark,Paint.Align.LEFT)
         }
+    }
+    private fun drawHiddenHand(c:Canvas,cx:Float,top:Float,count:Int){
+        val shown=min(5,count)
+        for(i in 0 until shown){
+            val r=RectF(cx-34*density+i*5*density,top+i*2*density,cx-8*density+i*5*density,top+39*density+i*2*density)
+            paint.style=Paint.Style.FILL;paint.color=gray;c.drawRoundRect(r,3*density,3*density,paint)
+            paint.style=Paint.Style.STROKE;paint.strokeWidth=1.2f*density;paint.color=dark;c.drawRoundRect(r,3*density,3*density,paint);paint.style=Paint.Style.FILL
+            text(c,"♠",r.centerX(),r.centerY()+4*density,12*density,dark)
+        }
+        text(c,"背面朝上",cx,top+55*density,9*density,gray)
+    }
+    private fun drawPlayedCards(c:Canvas,cards:List<PokerCard>,cx:Float,cy:Float,w:Float){
+        if(cards.isEmpty())return
+        val shown=cards.take(12)
+        val cardW=min(43*density,(w-20*density)/shown.size)
+        val cardH=57*density
+        val step=if(shown.size<=1)0f else min(cardW*.78f,(w-20*density-cardW)/(shown.size-1))
+        val total=cardW+(shown.size-1)*step
+        val left=cx-total/2
+        shown.forEachIndexed{index,card->
+            val r=RectF(left+index*step,cy-cardH/2,left+index*step+cardW,cy+cardH/2)
+            paint.style=Paint.Style.FILL;paint.color=Color.rgb(225,225,220);c.drawRoundRect(r,4*density,4*density,paint)
+            paint.style=Paint.Style.STROKE;paint.strokeWidth=1.2f*density;paint.color=dark;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
+            text(c,card.label,r.left+3*density,r.top+14*density,if(card.rank>=16)8*density else 10*density,dark,Paint.Align.LEFT)
+            if(card.rank<16)text(c,suits[card.suit],r.left+3*density,r.top+27*density,9*density,dark,Paint.Align.LEFT)
+        }
+        if(cards.size>shown.size)text(c,"另有 ${cards.size-shown.size} 张",cx,cy+cardH/2+13*density,9*density,gray)
     }
     private fun newGame(){
         val deck=mutableListOf<PokerCard>()
