@@ -1,0 +1,236 @@
+package com.classicblocks.game
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
+
+/** Fifty-stage block puzzle: place three pieces, clear marked rows/columns and collect symbols. */
+class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : View(context) {
+    private data class Piece(val cells: List<Pair<Int, Int>>)
+    private val prefs = context.getSharedPreferences("classicblocks_block_puzzle", Context.MODE_PRIVATE)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val board = Array(10) { BooleanArray(10) }
+    private val marks = Array(10) { IntArray(10) }
+    private val tray = Array(3) { RectF() }
+    private val home = RectF()
+    private val restart = RectF()
+    private val next = RectF()
+    private var pieces = MutableList<3> { Piece(listOf(0 to 0)) as Piece? }
+    private var level = prefs.getInt("unlocked_level", 1).coerceIn(1, 50)
+    private var collected = 0
+    private var target = 2
+    private var score = 0
+    private var selected = -1
+    private var dragging = false
+    private var dragX = 0f
+    private var dragY = 0f
+    private var preview: Pair<Int, Int>? = null
+    private var cell = 0f
+    private val boardRect = RectF()
+    private val d = resources.displayMetrics.density
+    private val easyShapes = listOf(
+        listOf(0 to 0), listOf(0 to 0, 0 to 1), listOf(0 to 0, 0 to 1, 0 to 2),
+        listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1),
+        listOf(0 to 0, 0 to 1, 0 to 2, 1 to 0),
+        listOf(0 to 0, 1 to 0, 2 to 0), listOf(0 to 0, 1 to 0, 1 to 1)
+    )
+    private val mediumShapes = easyShapes + listOf(
+        listOf(0 to 1, 1 to 0, 1 to 1, 1 to 2), listOf(0 to 0, 1 to 0, 2 to 0, 2 to 1),
+        listOf(0 to 0, 0 to 1, 1 to 1, 1 to 2), listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0)
+    )
+    private val hardShapes = mediumShapes + listOf(
+        listOf(0 to 1, 1 to 0, 1 to 1, 2 to 1, 2 to 2),
+        listOf(0 to 0, 0 to 1, 0 to 2, 1 to 1, 2 to 1),
+        listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0, 3 to 1),
+        listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3, 1 to 0, 1 to 1)
+    )
+
+    init { isClickable = true; loadLevel() }
+
+    private fun shapesForLevel() = when {
+        level <= 10 -> easyShapes
+        level <= 25 -> mediumShapes
+        else -> hardShapes
+    }
+
+    private fun loadLevel() {
+        for (r in 0..9) { board[r].fill(false); marks[r].fill(0) }
+        collected = 0
+        target = when { level <= 5 -> 2; level <= 15 -> 3; level <= 30 -> 4; else -> 5 + (level - 31) / 10 }
+        // Each stage has a distinct, reproducible starting layout. The lower
+        // rows contain marked blocks; clearing their row or column collects them.
+        val random = Random(level * 7919)
+        val density = when { level <= 10 -> 4; level <= 25 -> 5; else -> 6 }
+        for (r in 5..9) {
+            for (c in 0..9) {
+                val keep = (c + r + level) % 10 < density
+                if (keep) {
+                    board[r][c] = true
+                    if (random.nextInt(100) < 38) marks[r][c] = 1 + random.nextInt(3)
+                }
+            }
+        }
+        // A few upper obstacles make later stages more demanding without filling the board.
+        if (level >= 6) repeat((level / 6).coerceAtMost(5)) {
+            val r = random.nextInt(1, 5); val c = random.nextInt(10)
+            board[r][c] = true
+            if (random.nextBoolean()) marks[r][c] = 1 + random.nextInt(3)
+        }
+        pieces = MutableList(3) { Piece(shapesForLevel().random(random)) }
+        selected = -1; dragging = false; preview = null
+        invalidate()
+    }
+
+    private fun dims(p: Piece) = (p.cells.maxOf { it.first } + 1) to (p.cells.maxOf { it.second } + 1)
+    private fun fits(p: Piece, row: Int, col: Int) = p.cells.all { (r,c) ->
+        row + r in 0..9 && col + c in 0..9 && !board[row+r][col+c]
+    }
+    private fun anyMove() = pieces.filterNotNull().any { p ->
+        (0..9).any { r -> (0..9).any { c -> fits(p,r,c) } }
+    }
+    private fun place(index: Int, row: Int, col: Int) {
+        val p = pieces.getOrNull(index) ?: return
+        if (!fits(p,row,col)) return
+        p.cells.forEach { (r,c) -> board[row+r][col+c] = true }
+        val rows = (0..9).filter { r -> (0..9).all { c -> board[r][c] } }
+        val cols = (0..9).filter { c -> (0..9).all { r -> board[r][c] } }
+        var gained = 0
+        rows.forEach { r -> for (c in 0..9) { if (marks[r][c] > 0) gained++; board[r][c] = false; marks[r][c] = 0 } }
+        cols.forEach { c -> for (r in 0..9) { if (marks[r][c] > 0) gained++; board[r][c] = false; marks[r][c] = 0 } }
+        collected += gained
+        score += p.cells.size + (rows.size + cols.size) * 10 + gained * 5
+        pieces[index] = null
+        selected = -1; dragging = false; preview = null
+        if (collected >= target) {
+            prefs.edit().putInt("unlocked_level", max(prefs.getInt("unlocked_level",1), (level+1).coerceAtMost(50))).apply()
+        } else {
+            if (pieces.all { it == null }) pieces = MutableList(3) { Piece(shapesForLevel().random()) }
+            if (!anyMove()) { /* game-over is derived in draw from no legal move */ }
+        }
+        invalidate()
+    }
+
+    private fun layout() {
+        val w = width.toFloat(); val h = height.toFloat()
+        val cover = w / h.coerceAtLeast(1f) in .78f..1.45f
+        val maxBoardHeight = if (cover) h * .57f else h * .48f
+        cell = min((w - 22f*d)/10f, maxBoardHeight/10f).coerceAtLeast(5f*d)
+        val size = cell*10f
+        val top = if (cover) h*.14f else h*.19f
+        boardRect.set((w-size)/2f,top,(w+size)/2f,top+size)
+        val trayTop = boardRect.bottom + 12f*d
+        val trayBottom = h - 78f*d
+        val trayH = max(42f*d,trayBottom-trayTop)
+        for (i in 0..2) tray[i].set(8f*d+i*(w-16f*d)/3f,trayTop,8f*d+(i+1)*(w-16f*d)/3f-4f*d,trayTop+trayH)
+        home.set(w*.16f,h-48f*d,w*.46f,h-10f*d)
+        restart.set(w*.54f,h-48f*d,w*.84f,h-10f*d)
+        next.set(w*.20f,h*.78f,w*.80f,h*.84f)
+    }
+
+    override fun onDraw(c: Canvas) {
+        super.onDraw(c); c.drawColor(Color.BLACK); layout()
+        val w=width.toFloat(); val h=height.toFloat()
+        paint.color=Color.LTGRAY;paint.textAlign=Paint.Align.CENTER
+        paint.typeface=android.graphics.Typeface.create("monospace",android.graphics.Typeface.BOLD)
+        paint.textSize=min(w,h)*.062f
+        c.drawText("方块闯关",w/2f,32f*d,paint)
+        paint.typeface=Paint().typeface;paint.textSize=12f*d;paint.color=Color.GRAY
+        c.drawText("第 $level / 50 关    收集 $collected / $target 个图案",w/2f,53f*d,paint)
+        c.drawText("◆ 钻石    ♥ 桃心    ★ 星星",w/2f,70f*d,paint)
+        paint.color=Color.rgb(25,25,25);c.drawRoundRect(boardRect,6f*d,6f*d,paint)
+        for(r in 0..9) for(col in 0..9) {
+            val x=boardRect.left+col*cell;val y=boardRect.top+r*cell
+            val rect=RectF(x+1f*d,y+1f*d,x+cell-1f*d,y+cell-1f*d)
+            if(board[r][col]) {
+                drawBlock(c,rect)
+                if(marks[r][col]>0) {
+                    paint.color=Color.LTGRAY;paint.textAlign=Paint.Align.CENTER
+                    paint.textSize=cell*.58f;paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
+                    c.drawText(arrayOf("","◆","♥","★")[marks[r][col]],rect.centerX(),rect.centerY()+cell*.20f,paint)
+                }
+            } else { paint.color=Color.rgb(43,43,43);c.drawRoundRect(rect,2f*d,2f*d,paint) }
+        }
+        for(i in 0..2) pieces[i]?.let { if(!(dragging&&selected==i)) drawPiece(c,it,tray[i]) }
+        if(dragging&&selected>=0) {
+            val p=pieces[selected]
+            val origin=preview
+            if(p!=null&&origin!=null) p.cells.forEach { (r,col) ->
+                drawBlock(c,RectF(boardRect.left+(origin.second+col)*cell+2f*d,boardRect.top+(origin.first+r)*cell+2f*d,
+                    boardRect.left+(origin.second+col+1)*cell-2f*d,boardRect.top+(origin.first+r+1)*cell-2f*d))
+            }
+            if(p!=null) {
+                val (rows,cols)=dims(p);val unit=min(cell*.72f,25f*d)
+                val left=dragX-cols*unit*.5f;val top=dragY-rows*unit
+                p.cells.forEach { (r,col)->drawBlock(c,RectF(left+col*unit,top+r*unit,left+(col+1)*unit,top+(r+1)*unit)) }
+            }
+        }
+        drawButton(c,home,"返回");drawButton(c,restart,"重开")
+        val won=collected>=target
+        val lost=!won&&!anyMove()
+        if(won||lost) {
+            paint.color=0xBB000000.toInt();c.drawRect(0f,0f,w,h,paint)
+            paint.color=Color.LTGRAY;paint.textAlign=Paint.Align.CENTER;paint.textSize=25f*d
+            c.drawText(if(won)"本关完成！" else "挑战失败",w/2f,h*.48f,paint)
+            paint.textSize=14f*d;c.drawText(if(won)"已收集 $collected 个图案" else "棋盘已放不下新的方块",w/2f,h*.52f,paint)
+            if(won) drawButton(c,next,if(level>=50)"完成全部关卡" else "下一关")
+            else drawButton(c,restart,"重新挑战")
+        }
+    }
+
+    private fun drawBlock(c:Canvas,r:RectF) {
+        paint.style=Paint.Style.FILL;paint.color=Color.rgb(175,175,175);c.drawRoundRect(r,3f*d,3f*d,paint)
+        val inset=max(1f*d,r.width()*.20f)
+        paint.color=Color.rgb(45,45,45);c.drawRoundRect(RectF(r.left+inset,r.top+inset,r.right-inset,r.bottom-inset),2f*d,2f*d,paint)
+        paint.color=Color.rgb(145,145,145);paint.style=Paint.Style.STROKE;paint.strokeWidth=1f*d
+        c.drawRoundRect(RectF(r.left+inset*.6f,r.top+inset*.6f,r.right-inset*.6f,r.bottom-inset*.6f),2f*d,2f*d,paint)
+        paint.style=Paint.Style.FILL
+    }
+    private fun drawPiece(c:Canvas,p:Piece,box:RectF) {
+        val (rows,cols)=dims(p);val unit=min(min(box.width()/(cols+1f),box.height()/(rows+1f)),25f*d)
+        val left=box.centerX()-cols*unit/2f;val top=box.centerY()-rows*unit/2f
+        p.cells.forEach{(r,col)->drawBlock(c,RectF(left+col*unit,top+r*unit,left+(col+1)*unit,top+(r+1)*unit))}
+    }
+    private fun drawButton(c:Canvas,r:RectF,label:String) {
+        paint.color=Color.rgb(24,24,24);c.drawRoundRect(r,7f*d,7f*d,paint)
+        paint.color=Color.LTGRAY;paint.style=Paint.Style.STROKE;paint.strokeWidth=1f*d;c.drawRoundRect(r,7f*d,7f*d,paint);paint.style=Paint.Style.FILL
+        paint.textAlign=Paint.Align.CENTER;paint.textSize=13f*d;c.drawText(label,r.centerX(),r.centerY()+4f*d,paint)
+    }
+    private fun origin(p:Piece,row:Int,col:Int):Pair<Int,Int> {
+        val (rows,cols)=dims(p);return (row-rows/2).coerceIn(0,10-rows) to (col-cols/2).coerceIn(0,10-cols)
+    }
+    private fun updatePreview(x:Float,y:Float) {
+        val p=pieces.getOrNull(selected)
+        if(p==null||!boardRect.contains(x,y)){preview=null;return}
+        val row=floor((y-boardRect.top)/cell).toInt().coerceIn(0,9)
+        val col=floor((x-boardRect.left)/cell).toInt().coerceIn(0,9)
+        val at=origin(p,row,col);preview=if(fits(p,at.first,at.second))at else null
+    }
+    override fun onTouchEvent(e:MotionEvent):Boolean {
+        when(e.actionMasked) {
+            MotionEvent.ACTION_DOWN->{
+                if(home.contains(e.x,e.y)){onHome();return true}
+                if(restart.contains(e.x,e.y)){loadLevel();return true}
+                if(collected>=target&&next.contains(e.x,e.y)){if(level<50){level++;loadLevel()}else onHome();return true}
+                if(collected>=target||!anyMove())return true
+                dragX=e.x;dragY=e.y;selected=-1
+                for(i in 0..2) if(tray[i].contains(e.x,e.y)&&pieces[i]!=null){selected=i;dragging=true;updatePreview(e.x,e.y);invalidate();return true}
+                return true
+            }
+            MotionEvent.ACTION_MOVE->{if(dragging){dragX=e.x;dragY=e.y;updatePreview(e.x,e.y);postInvalidateOnAnimation()};return true}
+            MotionEvent.ACTION_UP->{
+                if(dragging&&selected>=0){updatePreview(e.x,e.y);val at=preview;if(at!=null)place(selected,at.first,at.second)}
+                dragging=false;selected=-1;preview=null;invalidate();return true
+            }
+            MotionEvent.ACTION_CANCEL->{dragging=false;selected=-1;preview=null;invalidate();return true}
+        }
+        return true
+    }
+}
