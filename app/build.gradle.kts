@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 52
-        versionName = "1.51"
-        // 1.51 routes classic, timed and stage grab/preview/floating geometry through one shared implementation.
+        versionCode = 53
+        versionName = "1.52"
+        // 1.52 unifies block-puzzle drag geometry and refreshes the scrollable game selector.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
