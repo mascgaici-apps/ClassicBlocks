@@ -49,7 +49,7 @@ class BlockPuzzleModeView(context: Context, private val onChoose: (String) -> Un
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.action == MotionEvent.ACTION_UP) {
             buttons.forEachIndexed { i, r -> if (r.contains(e.x, e.y)) {
-                onChoose(if (i == 0) "classic_hard" else modes[i])
+                onChoose(modes[i])
                 return true
             } }
             if (home.contains(e.x, e.y)) {
