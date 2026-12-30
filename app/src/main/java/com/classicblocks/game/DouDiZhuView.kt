@@ -101,7 +101,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
         val deck=mutableListOf<PokerCard>()
         repeat(deckCount){d->for(s in 0..3)for(r in 3..15)deck.add(PokerCard(r,s,d));deck.add(PokerCard(16,0,d));deck.add(PokerCard(17,0,d))}
         deck.shuffle();hands=Array(3){mutableListOf()};bottom.clear()
-        val each=deck.size/3
+        val each=(deck.size-3)/3
         for(i in 0 until each*3)hands[i%3].add(deck[i])
         for(i in each*3 until deck.size)bottom.add(deck[i])
         hands.forEach{it.sortWith(cardComparator)};selected.clear();landlord=-1;lastPlay=null;passes=0;turn=0;winner=-1;phase=1;message="轮到你决定是否叫地主";invalidate()
