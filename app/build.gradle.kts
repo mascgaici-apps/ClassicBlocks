@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 34
-        versionName = "1.33"
-        // 1.33 includes the final Dou Dizhu seat-card layout adjustment.
+        versionCode = 35
+        versionName = "1.34"
+        // 1.34 fixes overlapping card hit targets and drag-to-select.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
