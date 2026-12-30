@@ -199,10 +199,11 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     private fun layout() {
         val w = width.toFloat(); val h = height.toFloat()
         val cover = w / h.coerceAtLeast(1f) in .78f..1.45f
-        val maxBoardHeight = if (cover) h * .62f else h * .52f
+        // Reserve a dedicated, unobstructed header for the level objective.
+        val maxBoardHeight = if (cover) h * .52f else h * .52f
         cell = min((w - 12f*d)/10f, maxBoardHeight/10f).coerceAtLeast(5f*d)
         val size = cell*10f
-        val top = if (cover) h*.14f else h*.19f
+        val top = if (cover) max(h*.20f, 94f*d) else h*.19f
         boardRect.set((w-size)/2f,top,(w+size)/2f,top+size)
         val trayTop = boardRect.bottom + 12f*d
         val trayBottom = h - 78f*d
@@ -222,11 +223,14 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         c.drawText("方块闯关",w/2f,32f*d,paint)
         paint.typeface=Paint().typeface;paint.textSize=12f*d;paint.color=Color.GRAY
         c.drawText("第 $level / 50 关",w/2f,53f*d,paint)
+        paint.textSize=10f*d;paint.color=Color.LTGRAY
+        c.drawText("本关目标：消除整行或整列，收集指定图案",w/2f,70f*d,paint)
         paint.textSize = if (goalTypes.size >= 3) 9f*d else 10.5f*d
+        paint.color=Color.rgb(190,190,190)
         val goalLine = goalTypes.joinToString("   ") { type ->
             "${goalLabel(type)} ${collectedByType[type] ?: 0}/${goalTargets[type] ?: 0}"
         }
-        c.drawText(goalLine,w/2f,70f*d,paint)
+        c.drawText(goalLine,w/2f,86f*d,paint)
         paint.color=Color.rgb(25,25,25);c.drawRoundRect(boardRect,6f*d,6f*d,paint)
         for(r in 0..9) for(col in 0..9) {
             val x=boardRect.left+col*cell;val y=boardRect.top+r*cell
@@ -345,7 +349,8 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
                     val bottomCells=piece.cells.filter { it.first==lowestRow }
                     val gripCell=bottomCells.minBy { kotlin.math.abs(it.second+.5f-cols/2f) }
                     dragAnchorX=(gripCell.second+.5f)/cols.toFloat()
-                    dragAnchorY=(gripCell.first+3f)/rows.toFloat()
+                    // Four-cell clearance keeps the finger below the enlarged floating piece.
+                    dragAnchorY=(gripCell.first+5f)/rows.toFloat()
                     dragging=true;updatePreview(e.x,e.y);invalidate();return true
                 }
                 return true
