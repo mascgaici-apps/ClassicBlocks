@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 73
-        versionName = "1.72"
-        // 1.72 separates true draw eligibility from the post-claim discard state.
+        versionCode = 74
+        versionName = "1.73"
+        // 1.73 adds player kong declarations and a robbing-kong response window.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
