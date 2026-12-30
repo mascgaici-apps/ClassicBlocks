@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 48
-        versionName = "1.47"
-        // 1.44 uses the verified full classic shape set and unified stage visuals.
+        versionCode = 49
+        versionName = "1.48"
+        // 1.48 increases classic-mode drag thumb clearance without changing game rules.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
