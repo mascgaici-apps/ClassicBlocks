@@ -318,7 +318,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private fun canKong(tile:MTile,seat:Int=0):Boolean=hands[seat].count{it.code==tile.code}>=3
  private fun canRon(tile:MTile,seat:Int):Boolean=isWin(hands[seat]+tile,seat)
  private fun chiOptions(tile:MTile):List<List<MTile>>{
-  if(tile.suit>=3||pendingClaimSeat !in 0..3||nextActiveSeat(pendingClaimSeat)!=0||turn!=0)return emptyList()
+  if(tile.suit>=3||pendingClaimSeat !in 0..3||nextActiveSeat(pendingClaimSeat)!=0)return emptyList()
   val values=hands[0].filter{it.suit==tile.suit}.map{it.value}.toSet()
   val out=mutableListOf<List<MTile>>()
   for(start in (tile.value-2).coerceAtLeast(1)..tile.value.coerceAtMost(7)){
@@ -359,6 +359,9 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   }
   // Exposed kong and pong take precedence over chi; nearest eligible seat wins.
   val meldSeat=order.firstOrNull{canKong(tile,it)||canPong(tile,it)}
+  if(meldSeat==0){
+   turn=0;message="电脑打出 ${tile.label()} · 你可以杠、碰或过";invalidate();return
+  }
   if(meldSeat!=null){
    val kong=canKong(tile,meldSeat)
    repeat(if(kong)3 else 2){
