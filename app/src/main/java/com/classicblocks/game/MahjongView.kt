@@ -77,9 +77,9 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   text(c,"选择地区 · 再选择城市与具体玩法",w/2,h*.16f,u*.029f,Color.GRAY)
   val cols=if(w>h)4 else 2;val gap=8*d;val left=14*d;val top=h*.23f;val cellW=(w-left*2-gap*(cols-1))/cols;val cellH=48*d
   regions.forEachIndexed{i,r->
-   val row=i/cols;val col=i%cols
+   val row=i/cols-regionScroll;val col=i%cols
    val rect=RectF(left+col*(cellW+gap),top+row*(cellH+gap),left+col*(cellW+gap)+cellW,top+row*(cellH+gap)+cellH)
-   if(rect.bottom<h*.87f)btn(c,"region:$r",r,rect,r==region)
+   if(rect.top>=top && rect.bottom<h*.87f)btn(c,"region:$r",r,rect,r==region)
   }
   btn(c,"exit","返回游戏列表",RectF(w*.25f,h*.91f,w*.75f,h*.91f+42*d))
  }
@@ -212,6 +212,13 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   if(e.actionMasked==MotionEvent.ACTION_MOVE)return true
   if(e.actionMasked!=MotionEvent.ACTION_UP)return true
   val x=e.x;val y=e.y
+  if(page==0 && kotlin.math.abs(y-downY)>24*d){
+   val cols=if(width>height)4 else 2
+   val rows=(regions.size+cols-1)/cols
+   val visibleRows=((height*.64f)/(56*d)).toInt().coerceAtLeast(1)
+   regionScroll=(regionScroll+(if(y<downY)2 else -2)).coerceIn(0,(rows-visibleRows).coerceAtLeast(0))
+   invalidate();return true
+  }
   if(page==2){
    val hit=tileRects.indexOfFirst{it.contains(x,y)}
    if(hit>=0){selected=hit;invalidate();performClick();return true}
