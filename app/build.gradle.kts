@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 39
-        versionName = "1.38"
-        // 1.38 separates inner/cover layouts and improves block-puzzle dragging.
+        versionCode = 40
+        versionName = "1.39"
+        // 1.39 adds a thumb-friendly top-board/bottom-tray cover layout and smoother live placement preview.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
