@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 62
-        versionName = "1.61"
-        // 1.61 adds an independent regional Mahjong module with AI opponents.
+        versionCode = 63
+        versionName = "1.62"
+        // 1.62 fixes Mahjong draw flow, AI turn rotation, and region scrolling.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
