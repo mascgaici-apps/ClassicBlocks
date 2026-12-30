@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 61
-        versionName = "1.60"
-        // 1.60 routes held-left spawns into the retained hidden stack above the left side.
+        versionCode = 62
+        versionName = "1.61"
+        // 1.61 adds an independent regional Mahjong module with AI opponents.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
