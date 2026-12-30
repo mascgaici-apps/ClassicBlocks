@@ -378,9 +378,20 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    if(meldSeat!=0)postDelayed({aiTurn()},350)
    return
   }
-  // Chi is legal only for the next active player.
-  if(nextActiveSeat(discarder)==0&&chiOptions(tile).isNotEmpty()){
+  // Chi is legal only for the next active player, after ron/pong/kong priority.
+  val next=nextActiveSeat(discarder)
+  if(next==0&&chiOptions(tile).isNotEmpty()){
    turn=0;message="电脑打出 ${tile.label()} · 可吃或过";invalidate();return
+  }
+  if(next!=0&&next !in wonSeats){
+   val choices=aiChiOptions(tile,next)
+   if(choices.isNotEmpty()){
+    val pair=choices.first()
+    pair.forEach{v->val i=hands[next].indexOfFirst{it.code==v.code};if(i>=0)hands[next].removeAt(i)}
+    if(discards[discarder].isNotEmpty())discards[discarder].removeAt(discards[discarder].lastIndex)
+    openMelds[next].add(listOf(tile)+pair);pendingClaimTile=null;pendingClaimSeat=-1
+    turn=next;drawn=true;message="电脑吃牌";invalidate();postDelayed({aiTurn()},350);return
+   }
   }
   pendingClaimTile=null;pendingClaimSeat=-1;turn=nextActiveSeat(discarder)
   message=if(discarder==0)"你打出 ${tile.label()}" else "电脑打出 ${tile.label()}"
@@ -391,14 +402,53 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   if(!drawFor(0)){page=3;winner=-1;message="流局";invalidate();return}
   sortHand(0);drawn=true;selected=hands[0].lastIndex;message="摸牌完成，选择一张牌打出";invalidate()
  }
+ private fun aiChiOptions(tile:MTile,seat:Int):List<List<MTile>>{
+  if(tile.suit>=3)return emptyList()
+  val values=hands[seat].filter{it.suit==tile.suit}.map{it.value}.toSet()
+  val out=mutableListOf<List<MTile>>()
+  for(start in (tile.value-2).coerceAtLeast(1)..tile.value.coerceAtMost(7)){
+   val pair=(start..start+2).filter{it!=tile.value}
+   if(pair.all{it in values})out.add(pair.map{v->MTile(tile.suit,v)})
+  }
+  return out
+ }
  private fun aiTurn(){
   if(page!=2||turn==0)return
-  if(!drawFor(turn)){page=3;winner=-1;message="流局";invalidate();return}
-  val h=hands[turn];sortHand(turn)
-  if(isWin(h,turn)){if(rule.blood){wonSeats.add(turn);message="电脑自摸胡牌";if(wonSeats.size>=3){winner=turn;page=3;invalidate();return};turn=nextActiveSeat(turn);invalidate();postDelayed({if(turn==0)humanDraw() else aiTurn()},450);return};winner=turn;page=3;message="电脑自摸胡牌";invalidate();return}
+  if(!drawn){
+   if(!drawFor(turn)){page=3;winner=-1;message="流局";invalidate();return}
+   drawn=true
+  }
+  val seat=turn;val h=hands[seat];sortHand(seat)
+  if(isWin(h,seat)){
+   if(rule.blood){
+    wonSeats.add(seat);message="电脑自摸胡牌"
+    if(wonSeats.size>=3){winner=seat;page=3;invalidate();return}
+    turn=nextActiveSeat(seat);drawn=false;invalidate()
+    postDelayed({if(turn==0)humanDraw() else aiTurn()},450);return
+   }
+   winner=seat;page=3;message="电脑自摸胡牌";invalidate();return
+  }
+  // A concealed kong is declared from four identical concealed tiles.
+  val four=h.groupingBy{it.code}.eachCount().entries.firstOrNull{it.value==4}
+  if(four!=null){
+   val tile=h.first{it.code==four.key}
+   repeat(4){val i=h.indexOfFirst{it.code==four.key};if(i>=0)h.removeAt(i)}
+   openMelds[seat].add(listOf(tile,tile,tile,tile))
+   if(!drawFor(seat)){page=3;winner=-1;message="流局";invalidate();return}
+   drawn=true;sortHand(seat);message="电脑暗杠并补牌";invalidate();postDelayed({aiTurn()},300);return
+  }
+  // Upgrade an exposed pong to a kong when the fourth tile is drawn.
+  val exposedPong=openMelds[seat].indexOfFirst{meld->meld.size==3&&h.any{it.code==meld.first().code}}
+  if(exposedPong>=0){
+   val meld=openMelds[seat][exposedPong];val code=meld.first().code
+   val tile=h.first{it.code==code};h.remove(tile)
+   openMelds[seat][exposedPong]=listOf(meld[0],meld[1],meld[2],tile)
+   if(!drawFor(seat)){page=3;winner=-1;message="流局";invalidate();return}
+   drawn=true;sortHand(seat);message="电脑加杠并补牌";invalidate();postDelayed({aiTurn()},300);return
+  }
   // AI keeps pairs and sequences when possible; difficulty changes discard randomness.
   val counts=h.groupingBy{it.code}.eachCount()
-  val requiredSuit=aiMissingSuits[turn]
+  val requiredSuit=aiMissingSuits[seat]
   val mustDiscardMissing=rule.blood && h.any{it.suit==requiredSuit}
   val candidateIndices=h.indices.filter{!mustDiscardMissing || h[it].suit==requiredSuit}
   val scored=candidateIndices.map{idx->
@@ -407,7 +457,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    idx to (same*3+neighbor*2+Random.nextInt(0,if(difficulty==0)3 else if(difficulty==1)2 else 1))
   }
   val discardIndex=scored.minByOrNull{it.second}?.first?:0
-  discard(turn,discardIndex)
+  discard(seat,discardIndex)
  }
  override fun onTouchEvent(e:MotionEvent):Boolean{
   if(e.actionMasked==MotionEvent.ACTION_DOWN){downY=e.y;return true}
