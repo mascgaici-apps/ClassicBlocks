@@ -1,6 +1,8 @@
 package com.classicblocks.game
 
+import android.animation.ValueAnimator
 import android.content.Context
+import android.view.animation.DecelerateInterpolator
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -28,6 +30,9 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
     private var listBottom = 0f
     private var rowHeight = 0f
     private var maxScroll = 0f
+    private var visualFocus = 0f
+    private var focusAnimator: ValueAnimator? = null
+    private var lastFocusTarget = -1
 
     private val normalText = Color.rgb(174, 174, 174)
     private val selectedText = Color.WHITE
@@ -68,7 +73,7 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
             val rect = RectF(0f, centerY - rowHeight / 2f, w, centerY + rowHeight / 2f)
             rowRects[index] = rect
 
-            val selected = index == focusedIndex()
+            val selected = index == visualFocus.roundToInt().coerceIn(options.indices)
             paint.style = Paint.Style.FILL
             paint.typeface = android.graphics.Typeface.create(
                 "sans-serif",
@@ -77,7 +82,7 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
             paint.textAlign = Paint.Align.CENTER
             paint.color = if (selected) selectedText else normalText
             val baseSize = min(rowHeight * .39f, unit * .041f).coerceAtLeast(13f * density)
-            paint.textSize = if (selected) baseSize * 1.20f else baseSize
+            paint.textSize = if (selected) baseSize * 1.22f else baseSize * .84f
             canvas.drawText(options[index], w / 2f, centerY + paint.textSize * .34f, paint)
         }
         canvas.restore()
@@ -93,10 +98,26 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
         return (scrollY / rowHeight).roundToInt().coerceIn(options.indices)
     }
 
+    private fun updateFocusAnimation() {
+        val target = focusedIndex()
+        if (target == lastFocusTarget) return
+        lastFocusTarget = target
+        focusAnimator?.cancel()
+        focusAnimator = ValueAnimator.ofFloat(visualFocus, target.toFloat()).apply {
+            duration = 125L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                visualFocus = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
     private fun hitIndex(x: Float, y: Float): Int {
         if (y < listTop || y >= listBottom) return -1
-        val index = ((y - listTop + scrollY) / rowHeight.coerceAtLeast(1f) - 3.5f).toInt()
-        return index.takeIf { it in options.indices && x >= 0f && x <= width.toFloat() } ?: -1
+        if (x < 0f || x > width.toFloat()) return -1
+        return options.indices.firstOrNull { rowRects[it].contains(x, y) } ?: -1
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -115,15 +136,18 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
                 }
                 if (dragging) {
                     scrollY = (downScrollY - dy).coerceIn(0f, maxScroll)
+                    updateFocusAnimation()
                     invalidate()
                 }
                 return true
             }
             MotionEvent.ACTION_UP -> {
                 val tapped = if (!dragging) hitIndex(event.x, event.y) else -1
-                val focused = focusedIndex()
-                if (tapped >= 0 && tapped == focused) {
-                    onSelect(ids[focused])
+                if (tapped >= 0) {
+                    focusAnimator?.cancel()
+                    visualFocus = tapped.toFloat()
+                    lastFocusTarget = tapped
+                    onSelect(ids[tapped])
                 }
                 invalidate()
                 performClick()
