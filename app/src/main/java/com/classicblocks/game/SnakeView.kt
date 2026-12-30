@@ -185,27 +185,28 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
         val key = if (control == Control.BOARD) "${layoutProfile}_board" else "${layoutProfile}_${control.name.lowercase()}"
         val nx = prefs.getFloat("${key}_x", -1f)
         val ny = prefs.getFloat("${key}_y", -1f)
-        if (nx < 0f || ny < 0f) return
         val rect = controlRect(control)
         if (control != Control.BOARD) {
             val scale = prefs.getFloat("${key}_scale",1f).coerceIn(.65f,1.55f)
             val cx0=rect.centerX(); val cy0=rect.centerY()
             rect.set(cx0-rect.width()*scale/2f,cy0-rect.height()*scale/2f,cx0+rect.width()*scale/2f,cy0+rect.height()*scale/2f)
         }
-        val cx = nx * width
-        val cy = ny * height
-        val halfW = rect.width() / 2f
-        val halfH = rect.height() / 2f
-        rect.offsetTo(
-            (cx - halfW).coerceIn(0f, (width - rect.width()).coerceAtLeast(0f)),
-            (cy - halfH).coerceIn(0f, (height - rect.height()).coerceAtLeast(0f))
-        )
+        if (nx >= 0f && ny >= 0f) {
+            val cx = nx * width
+            val cy = ny * height
+            val halfW = rect.width() / 2f
+            val halfH = rect.height() / 2f
+            rect.offsetTo(
+                (cx - halfW).coerceIn(0f, (width - rect.width()).coerceAtLeast(0f)),
+                (cy - halfH).coerceIn(0f, (height - rect.height()).coerceAtLeast(0f))
+            )
+        }
         setControlRect(control, rect)
     }
 
     private fun saveControlPosition(control: Control) {
         val rect = controlRect(control)
-        val key = "${if (layoutLandscape) "land" else "port"}_${control.name.lowercase()}"
+        val key = "${layoutProfile}_${control.name.lowercase()}"
         prefs.edit()
             .putFloat("${key}_x", rect.centerX() / width.coerceAtLeast(1))
             .putFloat("${key}_y", rect.centerY() / height.coerceAtLeast(1))
@@ -214,7 +215,9 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
 
     private fun restoreControlPositions() {
         val prefix = "${layoutProfile}_"
-        prefs.edit().remove("${prefix}up_x").remove("${prefix}up_y")
+        prefs.edit().remove("${prefix}board_x").remove("${prefix}board_y").remove("${prefix}board_scale")
+            .remove("${prefix}up_scale").remove("${prefix}down_scale").remove("${prefix}left_scale").remove("${prefix}right_scale")
+            .remove("${prefix}up_x").remove("${prefix}up_y")
             .remove("${prefix}down_x").remove("${prefix}down_y")
             .remove("${prefix}left_x").remove("${prefix}left_y")
             .remove("${prefix}right_x").remove("${prefix}right_y").apply()
