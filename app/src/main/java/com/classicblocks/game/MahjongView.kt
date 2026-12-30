@@ -153,6 +153,11 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   if(page==3){
    text(c,when(winner){0->"你胡牌了！"; -1->"流局"; else->"电脑胡牌"},w/2,h*.84f,u*.05f)
    btn(c,"again","再来一局",RectF(w*.27f,h*.88f,w*.73f,h*.88f+42*d))
+  }else if(pendingClaimTile!=null && turn==0){
+   btn(c,"claimPong","碰",RectF(w*.04f,h*.84f,w*.25f,h*.84f+42*d),canPong(pendingClaimTile!!))
+   btn(c,"claimChi","吃",RectF(w*.275f,h*.84f,w*.485f,h*.84f+42*d),chiOptions(pendingClaimTile!!).isNotEmpty())
+   btn(c,"passClaim","过",RectF(w*.51f,h*.84f,w*.72f,h*.84f+42*d))
+   btn(c,"exitTable","退出",RectF(w*.75f,h*.84f,w*.975f,h*.84f+42*d))
   }else{
    btn(c,"draw","摸牌",RectF(w*.025f,h*.84f,w*.245f,h*.84f+42*d),turn==0&&!drawn)
    btn(c,"discard","出牌",RectF(w*.265f,h*.84f,w*.485f,h*.84f+42*d),turn==0&&drawn&&selected>=0)
@@ -182,10 +187,10 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   val ink=Color.rgb(18,18,18)
   when(t.suit){
    0->{
-    // Character-suit tiles: large Chinese numeral above the traditional 萬 mark.
+    // Restrained traditional character layout; no oversized numeral.
     val nums=listOf("","一","二","三","四","五","六","七","八","九")
-    text(c,nums[t.value],cx,r.top+h*.53f,min(w*.78f,h*.43f),ink)
-    text(c,"萬",cx,r.top+h*.82f,min(w*.55f,h*.24f),ink)
+    text(c,nums[t.value],cx,r.top+h*.47f,min(w*.54f,h*.29f),ink)
+    text(c,"萬",cx,r.top+h*.77f,min(w*.40f,h*.20f),ink)
    }
    1->{
     // Circle-suit tiles use the familiar pip layouts, rendered as concentric ink rings.
@@ -310,15 +315,31 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  }
  private fun discard(seat:Int,index:Int){
   sortHand(seat);if(index !in hands[seat].indices)return
-  val tile=hands[seat].removeAt(index)
+  val tile=hands[seat][index]
   val requiredSuit=if(seat==0)missingSuit else aiMissingSuits[seat]
-  if(rule.blood && hands[seat].any{it.suit==requiredSuit} && tile.suit!=requiredSuit){if(seat==0)message="定缺未打完，必须先打缺门牌";invalidate();return}
+  if(rule.blood && hands[seat].any{it.suit==requiredSuit} && tile.suit!=requiredSuit){
+   if(seat==0)message="定缺未打完，必须先打缺门牌"
+   invalidate();return
+  }
+  hands[seat].removeAt(index)
   discards[seat].add(tile);currentDiscard=tile
   turn=nextActiveSeat(seat);drawn=false
-  if(seat==0){message="你打出 ${tile.label()}";invalidate();postDelayed({aiTurn()},450)}else{message="电脑打出 ${tile.label()}";invalidate();postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}
+  if(seat==0){
+   pendingClaimTile=null;pendingClaimSeat=-1
+   message="你打出 ${tile.label()}";invalidate();postDelayed({aiTurn()},450)
+  }else{
+   pendingClaimTile=tile;pendingClaimSeat=seat
+   if(turn==0 && (canPong(tile)||chiOptions(tile).isNotEmpty())){
+    message="电脑打出 ${tile.label()} · 选择碰、吃或过";invalidate()
+   }else{
+    pendingClaimTile=null;pendingClaimSeat=-1
+    message="电脑打出 ${tile.label()}";invalidate()
+    postDelayed({if(turn==0)humanDraw() else aiTurn()},400)
+   }
+  }
  }
  private fun humanDraw(){
-  if(page!=2||turn!=0)return
+  if(page!=2||turn!=0||pendingClaimTile!=null)return
   if(!drawFor(0)){page=3;winner=-1;message="流局";invalidate();return}
   sortHand(0);drawn=true;selected=hands[0].lastIndex;message="摸牌完成，选择一张牌打出";invalidate()
  }
@@ -364,8 +385,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    action=="difficulty"->{difficulty=(difficulty+1)%3}
    action=="backRegions"->page=0
    action=="exit"||action=="exitTable"->onExit()
-   action=="claimPong"->{val t=pendingClaimTile;if(t!=null&&turn==0&&canPong(t)){repeat(2){val i=hands[0].indexOfFirst{it.code==t.code};if(i>=0)hands[0].removeAt(i)};openMelds[0].add(listOf(t,t,t));pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="碰牌成功，请打出一张牌"}else message="当前不能碰"}
-   action=="claimChi"->{val t=pendingClaimTile;val opts=if(t!=null)chiOptions(t) else emptyList();if(t!=null&&opts.isNotEmpty()){val pair=opts.first();pair.forEach{v->val i=hands[0].indexOfFirst{it.code==v.code};if(i>=0)hands[0].removeAt(i)};openMelds[0].add(listOf(t)+pair);pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="吃牌成功，请打出一张牌"}else message="当前不能吃"}
+   action=="claimPong"->{val t=pendingClaimTile;val source=pendingClaimSeat;if(t!=null&&turn==0&&canPong(t)){repeat(2){val i=hands[0].indexOfFirst{it.code==t.code};if(i>=0)hands[0].removeAt(i)};if(source in 0..3&&discards[source].isNotEmpty())discards[source].removeAt(discards[source].lastIndex);openMelds[0].add(listOf(t,t,t));pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="碰牌成功，请打出一张牌"}else message="当前不能碰"}
+   action=="claimChi"->{val t=pendingClaimTile;val source=pendingClaimSeat;val opts=if(t!=null)chiOptions(t) else emptyList();if(t!=null&&opts.isNotEmpty()){val pair=opts.first();pair.forEach{v->val i=hands[0].indexOfFirst{it.code==v.code};if(i>=0)hands[0].removeAt(i)};if(source in 0..3&&discards[source].isNotEmpty())discards[source].removeAt(discards[source].lastIndex);openMelds[0].add(listOf(t)+pair);pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="吃牌成功，请打出一张牌"}else message="当前不能吃"}
    action=="passClaim"->{pendingClaimTile=null;pendingClaimSeat=-1;message="已过牌";postDelayed({if(turn==0)humanDraw()},300)}
    action=="draw"->{if(turn==0&&!drawn&&pendingClaimTile==null){if(wall.isEmpty()){page=3;winner=-1;message="流局"}else humanDraw()}else message="现在不能摸牌"}
    action=="discard"->{if(turn==0&&drawn&&selected>=0)discard(0,selected)else message="请先摸牌并选择要打出的牌"}
