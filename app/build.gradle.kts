@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 75
-        versionName = "1.74"
-        // 1.74 enforces ron priority over lower-priority meld claims.
+        versionCode = 76
+        versionName = "1.75"
+        // 1.75 adds a session score ledger, kong transfers, and result settlement display.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
