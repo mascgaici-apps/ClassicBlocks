@@ -99,6 +99,11 @@ class TetrisView(context: Context) : View(context) {
     private var heldHorizontal = 0
     private var horizontalPressedAt = 0L
     private var horizontalRepeatedAt = 0L
+    // Brief grounded grace period: allow a final lateral adjustment before locking.
+    private var groundedSince = 0L
+    private var lockDelayResets = 0
+    private val lockDelayMs = 165L
+    private val maxLockDelayResets = 8
     private var draggingSpeed = false
     private var touchStartX = 0f
     private var touchStartY = 0f
@@ -133,17 +138,28 @@ class TetrisView(context: Context) : View(context) {
                 if (heldHorizontal != 0 && !lifecyclePaused && !gameOver) {
                     val heldFor = now - horizontalPressedAt
                     if (heldFor >= 190L && now - horizontalRepeatedAt >= 78L) {
-                        move(heldHorizontal, 0)
+                        if (moveSideways(heldHorizontal)) invalidate()
                         horizontalRepeatedAt = now
-                        invalidate()
                     }
                 }
                 val threshold = if (downHeld) 55L else interval
                 if (now - lastDrop >= threshold) {
-                    if (!move(0, 1)) lockPiece()
-                    lastDrop = System.currentTimeMillis()
+                    if (move(0, 1)) {
+                        groundedSince = 0L
+                        lockDelayResets = 0
+                    } else {
+                        if (groundedSince == 0L) groundedSince = now
+                        if (now - groundedSince >= lockDelayMs) {
+                            lockPiece()
+                            groundedSince = 0L
+                            lockDelayResets = 0
+                        }
+                    }
+                    lastDrop = now
                     invalidate()
                 }
+                // Keep the held direction active across a lock and the next spawn.
+                // It is intentionally not cleared by lockPiece()/finishLockedPiece().
             }
             if (tickerAttached) handler.postDelayed(this, 35L)
         }
@@ -180,6 +196,17 @@ class TetrisView(context: Context) : View(context) {
         if (!valid(current, dx, dy)) return false
         current.x += dx
         current.y += dy
+        return true
+    }
+
+    private fun moveSideways(dx: Int): Boolean {
+        if (!move(dx, 0)) return false
+        // A successful adjustment while grounded briefly renews the lock window,
+        // with a cap so a player cannot stall a piece forever against a ledge.
+        if (!valid(current, 0, 1) && groundedSince != 0L && lockDelayResets < maxLockDelayResets) {
+            groundedSince = System.currentTimeMillis()
+            lockDelayResets++
+        }
         return true
     }
 
@@ -273,6 +300,8 @@ class TetrisView(context: Context) : View(context) {
             context.getSharedPreferences("game", Context.MODE_PRIVATE).edit().putInt("high", high).apply()
         }
         current = Piece(nextType, shapes[nextType].map { it.copyOf() }.toTypedArray())
+        groundedSince = 0L
+        lockDelayResets = 0
         nextType = Random.nextInt(7)
         if (!valid(current)) {
             gameOver = true
@@ -285,6 +314,8 @@ class TetrisView(context: Context) : View(context) {
         score = 0
         lines = 0
         current = piece()
+        groundedSince = 0L
+        lockDelayResets = 0
         nextType = Random.nextInt(7)
         gameOver = false
         running = true
@@ -920,6 +951,8 @@ class TetrisView(context: Context) : View(context) {
 
     private fun hardDrop() {
         while (move(0, 1)) { /* drop to the landing position */ }
+        groundedSince = 0L
+        lockDelayResets = 0
         lockPiece()
         lastDrop = System.currentTimeMillis()
     }
@@ -1009,16 +1042,14 @@ class TetrisView(context: Context) : View(context) {
                         heldHorizontal = -1
                         horizontalPressedAt = System.currentTimeMillis()
                         horizontalRepeatedAt = horizontalPressedAt
-                        move(-1, 0)
-                        invalidate()
+                        if (moveSideways(-1)) invalidate()
                     }
                 } else if (hit(rightRect, event.x, event.y)) {
                     if (running && !lifecyclePaused && !gameOver) {
                         heldHorizontal = 1
                         horizontalPressedAt = System.currentTimeMillis()
                         horizontalRepeatedAt = horizontalPressedAt
-                        move(1, 0)
-                        invalidate()
+                        if (moveSideways(1)) invalidate()
                     }
                 } else if (rotateRect.contains(event.x, event.y) || upRect.contains(event.x, event.y)) {
                     if (running && !lifecyclePaused && !gameOver) { rotate(); invalidate() }
@@ -1098,12 +1129,12 @@ class TetrisView(context: Context) : View(context) {
                 val dy = event.y - touchStartY
                 val now = System.currentTimeMillis()
                 if (abs(dx) > cell * .75f && now - lastMoveAt > 90L) {
-                    move(if (dx > 0) 1 else -1, 0)
+                    moveSideways(if (dx > 0) 1 else -1)
                     touchStartX = event.x
                     lastMoveAt = now
                     invalidate()
                 } else if (dy > cell * .85f && now - lastMoveAt > 90L) {
-                    if (!move(0, 1)) lockPiece()
+                    if (!move(0, 1) && groundedSince == 0L) groundedSince = now
                     touchStartY = event.y
                     lastMoveAt = now
                     invalidate()
