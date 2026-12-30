@@ -213,12 +213,12 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
      p.color=ink
      c.drawOval(RectF(bx-w*.13f,by-h*.02f,bx+w*.13f,by+h*.13f),p)
      c.drawCircle(bx-w*.025f,by-h*.075f,w*.075f,p)
-     c.strokeWidth=maxOf(1f*d,w*.025f)
+     p.strokeWidth=maxOf(1f*d,w*.025f)
      c.drawLine(bx+w*.08f,by+h*.08f,bx+w*.23f,by+h*.23f,p)
      c.drawLine(bx-w*.08f,by+h*.09f,bx-w*.23f,by+h*.24f,p)
      c.drawLine(bx-w*.10f,by-h*.015f,bx-w*.27f,by-h*.12f,p)
      c.drawLine(bx+w*.08f,by-h*.02f,bx+w*.25f,by-h*.15f,p)
-     c.color=Color.rgb(218,218,210);c.drawCircle(bx+w*.005f,by-h*.085f,w*.018f,p)
+     p.color=Color.rgb(218,218,210);c.drawCircle(bx+w*.005f,by-h*.085f,w*.018f,p)
     }else{
      val points=mahjongPipPoints(t.value)
      points.forEachIndexed{i,pt->
