@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 71
-        versionName = "1.70"
-        // 1.70 fixes human chi eligibility and prevents automatic human pong/kong claims.
+        versionCode = 72
+        versionName = "1.71"
+        // 1.71 resolves multiple discard wins correctly and keeps blood-battle rounds active.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
