@@ -38,7 +38,7 @@ private val mahjongRules=listOf(
 )
 
 // Regional Mahjong module entry point; wired into the main game selector.
-// 1.67: refine traditional monochrome bamboo/character faces and correct human pong claim priority.
+// 1.67: refine traditional monochrome bamboo/character faces and correct human pong claim priority. Build follows version metadata update.
 class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
  private val d=resources.displayMetrics.density
