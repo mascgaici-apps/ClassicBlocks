@@ -38,7 +38,7 @@ private val mahjongRules=listOf(
 )
 
 // Regional Mahjong module entry point; wired into the main game selector.
-// 1.65: compact traditional tile faces, a framed turn prompt, and conditional human chi/pong actions.
+// 1.67: refine traditional monochrome bamboo/character faces and correct human pong claim priority.
 class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
  private val d=resources.displayMetrics.density
@@ -187,10 +187,12 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   val ink=Color.rgb(18,18,18)
   when(t.suit){
    0->{
-    // Restrained traditional character layout; no oversized numeral.
+    // Traditional character tile: numeral in the upper field, 萬 in a smaller lower field.
     val nums=listOf("","一","二","三","四","五","六","七","八","九")
-    text(c,nums[t.value],cx,r.top+h*.47f,min(w*.54f,h*.29f),ink)
-    text(c,"萬",cx,r.top+h*.77f,min(w*.40f,h*.20f),ink)
+    val numberSize=min(w*.48f,h*.265f)
+    val unitSize=min(w*.30f,h*.17f)
+    text(c,nums[t.value],cx,r.top+h*.455f,numberSize,ink)
+    text(c,"萬",cx,r.top+h*.755f,unitSize,ink)
    }
    1->{
     // Circle-suit tiles use the familiar pip layouts, rendered as concentric ink rings.
@@ -205,20 +207,28 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
     }
    }
    2->{
-    // Bamboo-suit tiles: individual bamboo stalks with cross-bands and leaves.
-    val points=mahjongPipPoints(t.value)
-    points.forEachIndexed{i,pt->
-     val px=r.left+w*(.22f+pt.first*.56f);val py=r.top+h*(.17f+pt.second*.66f)
-     val bw=maxOf(2.2f*d,w*.105f);val bh=maxOf(5*d,h*.105f)
-     p.color=if(i%3==0)Color.rgb(75,75,75) else ink
-     c.drawRoundRect(RectF(px-bw/2,py-bh/2,px+bw/2,py+bh/2),bw/2,bw/2,p)
-     p.color=Color.rgb(218,218,210);p.strokeWidth=maxOf(.55f*d,w*.018f)
-     c.drawLine(px-bw*.42f,py-bh*.18f,px+bw*.42f,py-bh*.18f,p)
-     c.drawLine(px-bw*.42f,py+bh*.18f,px+bw*.42f,py+bh*.18f,p)
-     if(t.value==1){
-      p.color=ink
-      c.drawLine(px,py-bh*.45f,px-bw*.85f,py-bh*.85f,p)
-      c.drawLine(px,py-bh*.30f,px+bw*.85f,py-bh*.70f,p)
+    // Traditional bamboo pips: slim segmented stalks; one-bamboo is a distinctive bird motif.
+    if(t.value==1){
+     val bx=cx; val by=cy
+     p.color=ink
+     c.drawOval(RectF(bx-w*.13f,by-h*.02f,bx+w*.13f,by+h*.13f),p)
+     c.drawCircle(bx-w*.025f,by-h*.075f,w*.075f,p)
+     c.strokeWidth=maxOf(1f*d,w*.025f)
+     c.drawLine(bx+w*.08f,by+h*.08f,bx+w*.23f,by+h*.23f,p)
+     c.drawLine(bx-w*.08f,by+h*.09f,bx-w*.23f,by+h*.24f,p)
+     c.drawLine(bx-w*.10f,by-h*.015f,bx-w*.27f,by-h*.12f,p)
+     c.drawLine(bx+w*.08f,by-h*.02f,bx+w*.25f,by-h*.15f,p)
+     c.color=Color.rgb(218,218,210);c.drawCircle(bx+w*.005f,by-h*.085f,w*.018f,p)
+    }else{
+     val points=mahjongPipPoints(t.value)
+     points.forEachIndexed{i,pt->
+      val px=r.left+w*(.22f+pt.first*.56f);val py=r.top+h*(.17f+pt.second*.66f)
+      val bw=maxOf(2.0f*d,w*.075f);val bh=maxOf(7*d,h*.13f)
+      p.color=if(i%3==1)Color.rgb(78,78,78) else ink
+      c.drawRoundRect(RectF(px-bw/2,py-bh/2,px+bw/2,py+bh/2),bw/45f,bw/45f,p)
+      p.color=Color.rgb(218,218,210);p.strokeWidth=maxOf(.6f*d,w*.018f)
+      c.drawLine(px-bw*.46f,py-bh*.22f,px+bw*.46f,py-bh*.22f,p)
+      c.drawLine(px-bw*.46f,py+bh*.22f,px+bw*.46f,py+bh*.22f,p)
      }
     }
    }
@@ -304,7 +314,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  }
  private fun canPong(tile:MTile):Boolean=hands[0].count{it.code==tile.code}>=2
  private fun chiOptions(tile:MTile):List<List<MTile>>{
-  if(tile.suit>=3||pendingClaimSeat!=3)return emptyList()
+  if(tile.suit>=3||pendingClaimSeat!=3||turn!=0)return emptyList()
   val values=hands[0].filter{it.suit==tile.suit}.map{it.value}.toSet()
   val out=mutableListOf<List<MTile>>()
   for(start in (tile.value-2).coerceAtLeast(1)..tile.value.coerceAtMost(7)){
@@ -329,7 +339,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    message="你打出 ${tile.label()}";invalidate();postDelayed({aiTurn()},450)
   }else{
    pendingClaimTile=tile;pendingClaimSeat=seat
-   if(turn==0 && (canPong(tile)||chiOptions(tile).isNotEmpty())){
+   if(canPong(tile)||(turn==0 && chiOptions(tile).isNotEmpty())){
     message="电脑打出 ${tile.label()} · 选择碰、吃或过";invalidate()
    }else{
     pendingClaimTile=null;pendingClaimSeat=-1
@@ -387,7 +397,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    action=="exit"||action=="exitTable"->onExit()
    action=="claimPong"->{val t=pendingClaimTile;val source=pendingClaimSeat;if(t!=null&&turn==0&&canPong(t)){repeat(2){val i=hands[0].indexOfFirst{it.code==t.code};if(i>=0)hands[0].removeAt(i)};if(source in 0..3&&discards[source].isNotEmpty())discards[source].removeAt(discards[source].lastIndex);openMelds[0].add(listOf(t,t,t));pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="碰牌成功，请打出一张牌"}else message="当前不能碰"}
    action=="claimChi"->{val t=pendingClaimTile;val source=pendingClaimSeat;val opts=if(t!=null)chiOptions(t) else emptyList();if(t!=null&&opts.isNotEmpty()){val pair=opts.first();pair.forEach{v->val i=hands[0].indexOfFirst{it.code==v.code};if(i>=0)hands[0].removeAt(i)};if(source in 0..3&&discards[source].isNotEmpty())discards[source].removeAt(discards[source].lastIndex);openMelds[0].add(listOf(t)+pair);pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="吃牌成功，请打出一张牌"}else message="当前不能吃"}
-   action=="passClaim"->{pendingClaimTile=null;pendingClaimSeat=-1;message="已过牌";postDelayed({if(turn==0)humanDraw()},300)}
+   action=="passClaim"->{pendingClaimTile=null;pendingClaimSeat=-1;message="已过牌";postDelayed({if(turn==0)humanDraw() else aiTurn()},300)}
    action=="draw"->{if(turn==0&&!drawn&&pendingClaimTile==null){if(wall.isEmpty()){page=3;winner=-1;message="流局"}else humanDraw()}else message="现在不能摸牌"}
    action=="discard"->{if(turn==0&&drawn&&selected>=0)discard(0,selected)else message="请先摸牌并选择要打出的牌"}
    action=="win"->{if(turn==0&&drawn&&isWin(hands[0],0)){if(rule.blood){wonSeats.add(0);message="你自摸胡牌！";if(wonSeats.size>=3){winner=0;page=3}else{turn=nextActiveSeat(0);drawn=false;postDelayed({if(turn==0)humanDraw() else aiTurn()},450)}}else{winner=0;page=3;message="自摸胡牌！"}}else message="当前手牌还不能胡牌"}
