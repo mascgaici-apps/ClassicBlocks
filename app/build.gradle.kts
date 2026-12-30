@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 68
-        versionName = "1.67"
-        // 1.67 refines traditional monochrome Mahjong faces and pong claim priority.
+        versionCode = 69
+        versionName = "1.68"
+        // 1.68 adds priority-based four-seat discard claims and replacement draws.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
