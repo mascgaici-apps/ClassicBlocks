@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 43
-        versionName = "1.42"
-        // 1.42 corrects piece-shape difficulty tiers and drag/landing preview sizing.
+        versionCode = 44
+        versionName = "1.43"
+        // 1.43 broadens beginner shapes and makes stage difficulty rely more on board and goals.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
