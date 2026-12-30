@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
-        versionName = "1.43"
-        // 1.43 broadens beginner shapes and makes stage difficulty rely more on board and goals.
+        versionCode = 45
+        versionName = "1.44"
+        // 1.44 uses the verified full classic shape set and unified stage visuals.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
