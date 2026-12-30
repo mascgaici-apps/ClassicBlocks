@@ -129,7 +129,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    val r=RectF(left+i*tileW,h*.73f-lift,left+(i+1)*tileW-1*d,h*.73f+tileH-lift);tileRects.add(r);drawTile(c,t,r,true)
   }
   if(page==3){
-   text(c,if(winner==0)"你胡牌了！" else "电脑胡牌",w/2,h*.84f,u*.05f)
+   text(c,when(winner){0->"你胡牌了！"; -1->"流局"; else->"电脑胡牌"},w/2,h*.84f,u*.05f)
    btn(c,"again","再来一局",RectF(w*.27f,h*.88f,w*.73f,h*.88f+42*d))
   }else{
    btn(c,"discard","打出选中牌",RectF(w*.04f,h*.84f,w*.32f,h*.84f+42*d),selected>=0)
@@ -182,7 +182,6 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private fun discard(seat:Int,index:Int){
   sortHand(seat);if(index !in hands[seat].indices)return
   val tile=hands[seat].removeAt(index);discards[seat].add(tile);currentDiscard=tile
-  if(isWin(hands[seat]+tile)){winner=seat;page=3;message="点炮胡牌";invalidate();return}
   turn=(seat+1)%4;drawn=false
   if(seat==0){message="你打出 ${tile.label()}";invalidate();postDelayed({aiTurn()},450)}else{message="电脑打出 ${tile.label()}";invalidate();postDelayed({humanDraw()},400)}
  }
