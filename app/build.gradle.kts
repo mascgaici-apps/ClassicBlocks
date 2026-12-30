@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 74
-        versionName = "1.73"
-        // 1.73 adds player kong declarations and a robbing-kong response window.
+        versionCode = 75
+        versionName = "1.74"
+        // 1.74 enforces ron priority over lower-priority meld claims.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
