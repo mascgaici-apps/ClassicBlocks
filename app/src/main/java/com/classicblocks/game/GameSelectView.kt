@@ -23,7 +23,7 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
     private var downY = 0f
     private var downX = 0f
     private var downScrollY = 0f
-    private var pressedIndex = -1
+    private var selectedIndex = 0
     private var dragging = false
     private var listTop = 0f
     private var listBottom = 0f
@@ -57,7 +57,8 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
         val viewportHeight = (listBottom - listTop).coerceAtLeast(1f)
         // Keep eight entries visible; additional games are reached by vertical swiping.
         rowHeight = viewportHeight / 8f
-        maxScroll = (options.size * rowHeight - viewportHeight).coerceAtLeast(0f)
+        // Keep the focused row near the vertical center while allowing the first and last games to be selected.
+        maxScroll = ((options.size - 4) * rowHeight).coerceAtLeast(0f)
         scrollY = scrollY.coerceIn(0f, maxScroll)
 
         canvas.save()
@@ -67,7 +68,7 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
             val rect = RectF(0f, centerY - rowHeight / 2f, w, centerY + rowHeight / 2f)
             rowRects[index] = rect
 
-            val selected = index == pressedIndex
+            val selected = index == focusedIndex()
             paint.style = Paint.Style.FILL
             paint.typeface = android.graphics.Typeface.create(
                 "sans-serif",
@@ -87,6 +88,11 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
         canvas.drawText("上下滑动选择游戏", w / 2f, h * .955f, paint)
     }
 
+    private fun focusedIndex(): Int {
+        if (rowHeight <= 0f) return 0
+        return (scrollY / rowHeight + 3.5f).toInt().coerceIn(options.indices)
+    }
+
     private fun hitIndex(x: Float, y: Float): Int {
         if (y < listTop || y >= listBottom) return -1
         val index = ((y - listTop + scrollY) / rowHeight.coerceAtLeast(1f)).toInt()
@@ -100,7 +106,6 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
                 downY = event.y
                 downScrollY = scrollY
                 dragging = false
-                pressedIndex = hitIndex(event.x, event.y)
                 invalidate()
                 return true
             }
@@ -108,7 +113,6 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
                 val dy = event.y - downY
                 if (!dragging && abs(dy) > touchSlop) {
                     dragging = true
-                    pressedIndex = -1
                 }
                 if (dragging) {
                     scrollY = (downScrollY - dy).coerceIn(0f, maxScroll)
@@ -117,19 +121,16 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                val selected = if (!dragging) hitIndex(event.x, event.y) else -1
-                pressedIndex = -1
-                if (selected >= 0) {
-                    invalidate()
-                    onSelect(ids[selected])
-                } else {
-                    invalidate()
+                val tapped = if (!dragging) hitIndex(event.x, event.y) else -1
+                selectedIndex = focusedIndex()
+                if (tapped >= 0 && tapped == selectedIndex) {
+                    onSelect(ids[selectedIndex])
                 }
+                invalidate()
                 performClick()
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
-                pressedIndex = -1
                 dragging = false
                 invalidate()
                 return true
