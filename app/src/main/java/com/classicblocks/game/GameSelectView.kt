@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 class GameSelectView(context: Context, private val onSelect: (String) -> Unit) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -21,9 +22,7 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
     private val rowRects = Array(options.size) { RectF() }
     private var scrollY = 0f
     private var downY = 0f
-    private var downX = 0f
     private var downScrollY = 0f
-    private var selectedIndex = 0
     private var dragging = false
     private var listTop = 0f
     private var listBottom = 0f
@@ -90,7 +89,7 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
 
     private fun focusedIndex(): Int {
         if (rowHeight <= 0f) return 0
-        return (scrollY / rowHeight + 3.5f).toInt().coerceIn(options.indices)
+        return (scrollY / rowHeight + 3.5f).roundToInt().coerceIn(options.indices)
     }
 
     private fun hitIndex(x: Float, y: Float): Int {
@@ -102,7 +101,6 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downX = event.x
                 downY = event.y
                 downScrollY = scrollY
                 dragging = false
@@ -122,9 +120,9 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
             }
             MotionEvent.ACTION_UP -> {
                 val tapped = if (!dragging) hitIndex(event.x, event.y) else -1
-                selectedIndex = focusedIndex()
-                if (tapped >= 0 && tapped == selectedIndex) {
-                    onSelect(ids[selectedIndex])
+                val focused = focusedIndex()
+                if (tapped >= 0 && tapped == focused) {
+                    onSelect(ids[focused])
                 }
                 invalidate()
                 performClick()
