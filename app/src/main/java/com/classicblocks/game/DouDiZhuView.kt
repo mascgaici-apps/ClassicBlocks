@@ -1,0 +1,204 @@
+package com.classicblocks.game
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
+
+private data class PokerCard(val rank:Int,val suit:Int,val deck:Int) {
+    val label:String get() = when(rank){14->"A";15->"2";16->"小王";17->"大王";else->rank.toString()}
+}
+private data class PokerPlay(val kind:Int,val count:Int,val high:Int,val cards:List<PokerCard>) {
+    fun name():String=when(kind){1->"单张";2->"对子";3->"三张";4->"三带一";5->"三带二";6->"顺子";7->"连对";8->"飞机";9->"炸弹";10->"王炸";else->"牌型"}
+}
+
+/** Independent Dou Dizhu module. All rendering and rules are isolated from the other games. */
+class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
+    private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+    private val gray=Color.rgb(190,190,190); private val dark=Color.rgb(20,20,20)
+    private val red=Color.rgb(125,35,35); private val density=resources.displayMetrics.density
+    private var deckCount=1; private var hands=Array(3){mutableListOf<PokerCard>()}
+    private var bottom=mutableListOf<PokerCard>(); private var selected=mutableSetOf<Int>()
+    private var landlord=-1; private var turn=0; private var lastPlay:PokerPlay?=null; private var lastPlayer=-1
+    private var passes=0; private var phase=0 // 0 setup, 1 bid, 2 play, 3 over
+    private var message="选择牌数，开始游戏"; private var winner=-1; private var score=0
+    private val buttons=mutableMapOf<String,RectF>(); private val cardRects=mutableListOf<RectF>()
+    private val ranks= listOf("3","4","5","6","7","8","9","10","J","Q","K","A","2","小王","大王")
+    private val suits=listOf("♠","♥","♣","♦")
+    private val cardComparator=compareBy<PokerCard>{it.rank}.thenBy{it.suit}.thenBy{it.deck}
+    init { isFocusable=true }
+    private fun text(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int=gray,align:Paint.Align=Paint.Align.CENTER,bold:Boolean=true){
+        paint.color=color;paint.textSize=size;paint.textAlign=align;paint.typeface=if(bold) android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD) else android.graphics.Typeface.DEFAULT;c.drawText(s,x,y,paint)
+    }
+    private fun button(c:Canvas,id:String,label:String,r:RectF,active:Boolean=false){
+        buttons[id]=r;paint.style=Paint.Style.FILL;paint.color=if(active) gray else dark;c.drawRoundRect(r,8f*density,8f*density,paint)
+        paint.style=Paint.Style.STROKE;paint.strokeWidth=1.5f*density;paint.color=gray;c.drawRoundRect(r,8f*density,8f*density,paint);paint.style=Paint.Style.FILL
+        text(c,label,r.centerX(),r.centerY()+6f*density,16f*density,if(active)dark else gray)
+    }
+    override fun onDraw(c:Canvas){
+        super.onDraw(c);c.drawColor(Color.BLACK);buttons.clear();cardRects.clear()
+        val w=width.toFloat();val h=height.toFloat();val u=min(w,h);val small=u*.035f
+        text(c,"经典斗地主",w/2,h*.075f,u*.065f)
+        if(phase==0){
+            text(c,"浅灰牌桌 · 黑灰扑克牌",w/2,h*.16f,small,Color.GRAY)
+            val bw=min(w*.32f,170f*density);val bh=48f*density
+            button(c,"deck1","一副牌",RectF(w/2-bw-10*density,h*.38f,w/2-10*density,h*.38f+bh),deckCount==1)
+            button(c,"deck2","两副牌",RectF(w/2+10*density,h*.38f,w/2+bw+10*density,h*.38f+bh),deckCount==2)
+            text(c,if(deckCount==1)"54 张牌 · 三人玩法" else "108 张牌 · 三人玩法",w/2,h*.55f,small,Color.GRAY)
+            button(c,"start","开始发牌",RectF(w*.30f,h*.68f,w*.70f,h*.68f+bh))
+            button(c,"exit","返回游戏列表",RectF(w*.30f,h*.68f+bh+12*density,w*.70f,h*.68f+bh*2+12*density))
+            return
+        }
+        text(c,"地主：${if(landlord<0)"待定" else seatName(landlord)}    牌数：${deckCount}副",w/2,h*.13f,small,Color.GRAY)
+        text(c,"电脑甲  ${hands[1].size}张",w*.18f,h*.23f,small)
+        text(c,"电脑乙  ${hands[2].size}张",w*.82f,h*.23f,small)
+        text(c,message,w/2,h*.32f,small,if(phase==3)gray else Color.LTGRAY)
+        if(phase==1){
+            button(c,"call","叫地主",RectF(w*.18f,h*.43f,w*.48f,h*.43f+48*density))
+            button(c,"pass","不叫",RectF(w*.52f,h*.43f,w*.82f,h*.43f+48*density))
+        } else {
+            lastPlay?.let{play->
+                text(c,"${seatName(lastPlayer)}：${play.name()}（${play.cards.joinToString(" ") { it.label }}）",w/2,h*.40f,small)
+            } ?: text(c,"首轮出牌",w/2,h*.40f,small)
+            if(phase==2 && turn==0){
+                button(c,"play","出牌",RectF(w*.40f,h*.56f,w*.60f,h*.56f+44*density))
+                button(c,"hint","提示",RectF(w*.64f,h*.56f,w*.80f,h*.56f+44*density))
+                button(c,"passTurn","不要",RectF(w*.20f,h*.56f,w*.36f,h*.56f+44*density))
+            }
+            if(phase==3){
+                text(c,if(winner==landlord)"地主获胜！" else "农民获胜！",w/2,h*.52f,small)
+                button(c,"again","再来一局",RectF(w*.30f,h*.60f,w*.70f,h*.60f+46*density))
+                button(c,"exit","返回游戏列表",RectF(w*.30f,h*.60f+58*density,w*.70f,h*.60f+104*density))
+            }
+        }
+        drawHand(c,w,h)
+    }
+    private fun seatName(i:Int)=when(i){0->"你";1->"电脑甲";else->"电脑乙"}
+    private fun drawHand(c:Canvas,w:Float,h:Float){
+        val hand=hands[0].sortedWith(cardComparator);val areaTop=h*.69f;val areaBottom=h*.98f
+        text(c,"你的手牌  ${hand.size} 张",w/2,areaTop-8*density,13*density,Color.GRAY)
+        val cardW=min(42*density,(w-24*density)/max(1,hand.size).toFloat());val cardH=min(70*density,(areaBottom-areaTop)*.75f)
+        val step=if(hand.size<=1)0f else min(cardW*.72f,(w-24*density-cardW)/(hand.size-1))
+        val total=cardW+(hand.size-1).coerceAtLeast(0)*step;val left=(w-total)/2
+        hand.forEachIndexed{i,card->
+            val lift=if(i in selected)12*density else 0f
+            val r=RectF(left+i*step,areaTop+lift,left+i*step+cardW,areaTop+lift+cardH);cardRects.add(r)
+            paint.color=if(i in selected)gray else Color.rgb(225,225,220);paint.style=Paint.Style.FILL;c.drawRoundRect(r,4*density,4*density,paint)
+            paint.color=Color.DKGRAY;paint.style=Paint.Style.STROKE;paint.strokeWidth=1*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
+            val isRed=card.suit==1||card.suit==3||card.rank>=16;val ink=if(isRed)red else dark
+            text(c,card.label,r.left+4*density,r.top+15*density,if(card.rank>=16)9*density else 11*density,ink,Paint.Align.LEFT)
+            if(card.rank<16)text(c,suits[card.suit],r.left+4*density,r.top+29*density,11*density,ink,Paint.Align.LEFT)
+            text(c,if(card.rank>=16)card.label else suits[card.suit],r.centerX(),r.centerY()+5*density,14*density,ink)
+        }
+    }
+    private fun newGame(){
+        val deck=mutableListOf<PokerCard>()
+        repeat(deckCount){d->for(s in 0..3)for(r in 3..15)deck.add(PokerCard(r,s,d));deck.add(PokerCard(16,0,d));deck.add(PokerCard(17,0,d))}
+        deck.shuffle();hands=Array(3){mutableListOf()};bottom.clear()
+        val each=deck.size/3
+        for(i in 0 until each*3)hands[i%3].add(deck[i])
+        for(i in each*3 until deck.size)bottom.add(deck[i])
+        hands.forEach{it.sortWith(cardComparator)};selected.clear();landlord=-1;lastPlay=null;passes=0;turn=0;winner=-1;phase=1;message="轮到你决定是否叫地主";invalidate()
+    }
+    private fun classify(cards:List<PokerCard>):PokerPlay?{
+        if(cards.isEmpty())return null
+        val sorted=cards.sortedBy{it.rank};val counts=sorted.groupingBy{it.rank}.eachCount();val keys=counts.keys.sorted();val n=cards.size
+        val kind:Int;val high:Int
+        when{
+            n==1->{kind=1;high=keys.last()}
+            n==2&&keys.size==1->{kind=2;high=keys[0]}
+            n==2&&keys.toSet()==setOf(16,17)->{kind=10;high=17}
+            n==3&&keys.size==1->{kind=3;high=keys[0]}
+            n==4&&counts.values.sorted()==listOf(1,3)->{kind=4;high=counts.entries.first{it.value==3}.key}
+            n==5&&counts.values.sorted()==listOf(2,3)->{kind=5;high=counts.entries.first{it.value==3}.key}
+            n==4&&keys.size==1->{kind=9;high=keys[0]}
+            n>=5&&keys.size==n&&keys.first()>=3&&keys.last()<=14&&keys.zipWithNext().all{it.second==it.first+1}->{kind=6;high=keys.last()}
+            n>=6&&n%2==0&&keys.size==n/2&&keys.all{counts[it]==2}&&keys.first()>=3&&keys.last()<=14&&keys.zipWithNext().all{it.second==it.first+1}->{kind=7;high=keys.last()}
+            n>=6&&n%3==0&&keys.all{counts[it]==3}&&keys.size==n/3&&keys.first()>=3&&keys.last()<=14&&keys.zipWithNext().all{it.second==it.first+1}->{kind=8;high=keys.last()}
+            else->return null
+        }
+        return PokerPlay(kind,n,high,cards)
+    }
+    private fun beats(candidate:PokerPlay,target:PokerPlay?):Boolean{
+        if(target==null)return true
+        if(candidate.kind==10)return target.kind!=10
+        if(candidate.kind==9)return target.kind !in listOf(9,10)||(candidate.high>target.high)
+        return candidate.kind==target.kind&&candidate.count==target.count&&candidate.high>target.high
+    }
+    private fun chooseAi(hand:List<PokerCard>,target:PokerPlay?):List<PokerCard>?{
+        if(target==null)return hand.minByOrNull{it.rank}?.let{listOf(it)}
+        val candidates=mutableListOf<List<PokerCard>>()
+        val groups=hand.groupBy{it.rank}
+        val need=target.count
+        for((_,g) in groups)if(g.size>=need&&need<=4)candidates.add(g.take(need))
+        if(target.kind==1||target.kind==2||target.kind==3){
+            for((_,g) in groups)if(g.size>=need)candidates.add(g.take(need))
+        }
+        if(target.kind==4||target.kind==5){
+            for((_,g) in groups)if(g.size>=3)for((_,other) in groups)if(other.first().rank!=g.first().rank&&other.size>=need-3)candidates.add(g.take(3)+other.take(need-3))
+        }
+        if(target.kind==6||target.kind==7||target.kind==8){
+            val per=if(target.kind==6)1 else if(target.kind==7)2 else 3
+            val len=need/per
+            val available=groups.keys.sorted()
+            for(start in available.indices)for(end in start until available.size){
+                val seq=available.subList(start,end+1)
+                if(seq.size==len&&seq.last()<=14&&seq.zipWithNext().all{it.second==it.first+1}&&seq.all{groups[it]!!.size>=per})
+                    candidates.add(seq.flatMap{groups[it]!!.take(per)})
+            }
+        }
+        candidates.addAll(groups.values.filter{it.size==4}.map{it.take(4)})
+        val jokers=hand.filter{it.rank>=16}.groupBy{it.rank}
+        if(jokers[16]?.isNotEmpty()==true&&jokers[17]?.isNotEmpty()==true)candidates.add(listOf(jokers[16]!!.first(),jokers[17]!!.first()))
+        return candidates.mapNotNull{cs->classify(cs)?.let{it to cs}}.filter{beats(it.first,target)}.minWithOrNull(compareBy<Pair<PokerPlay,List<PokerCard>>>{if(it.first.kind==10)100 else if(it.first.kind==9)50 else it.first.high}.thenBy{it.first.count})?.second
+    }
+    private fun removeCards(player:Int,cards:List<PokerCard>){cards.forEach{hands[player].remove(it)}}
+    private fun bid(call:Boolean){
+        if(!call){message="你不叫地主，电脑正在决定…";landlord=if(Random.nextBoolean())1 else 2}
+        else landlord=0
+        hands[landlord].addAll(bottom);hands[landlord].sortWith(cardComparator)
+        turn=landlord;phase=2;lastPlay=null;passes=0;message="${seatName(landlord)}成为地主，开始出牌";invalidate()
+        if(turn!=0)postDelayed({aiTurn()},650)
+    }
+    private fun playHuman(){
+        val hand=hands[0].sortedWith(cardComparator);val cards=selected.mapNotNull{hand.getOrNull(it)}
+        val play=classify(cards)
+        if(play==null){message="这组牌型不符合规则";invalidate();return}
+        if(!beats(play,lastPlay)){message="这组牌不能压过上家";invalidate();return}
+        removeCards(0,cards);lastPlay=play;lastPlayer=0;selected.clear();passes=0
+        if(hands[0].isEmpty()){finish(0);return};turn=1;message="你出了${play.name()}";invalidate();postDelayed({aiTurn()},550)
+    }
+    private fun passHuman(){if(lastPlay==null||lastPlayer==0){message="当前由你领出，不能不要";invalidate();return};selected.clear();passes++;turn=1;message="你选择不要";invalidate();postDelayed({aiTurn()},500)}
+    private fun aiTurn(){
+        if(phase!=2||turn==0)return
+        val player=turn;val target=if(lastPlayer==player)null else lastPlay
+        val choice=chooseAi(hands[player],target)
+        if(choice==null){passes++;message="${seatName(player)} 不要"}else{
+            val play=classify(choice)!!;removeCards(player,choice);lastPlay=play;lastPlayer=player;passes=0;message="${seatName(player)} 出了${play.name()}"
+            if(hands[player].isEmpty()){finish(player);return}
+        }
+        if(passes>=2){turn=lastPlayer;lastPlay=null;passes=0;message="${seatName(turn)} 获得新一轮出牌权"}else turn=(player+1)%3
+        invalidate();if(turn!=0)postDelayed({aiTurn()},700)
+    }
+    private fun finish(player:Int){winner=player;phase=3;message="${seatName(player)} 先出完牌";score+=if(player==landlord)2 else 1;invalidate()}
+    override fun onTouchEvent(e:MotionEvent):Boolean{
+        if(e.action!=MotionEvent.ACTION_UP)return true
+        val x=e.x;val y=e.y
+        if(phase==0){when{buttons["deck1"]?.contains(x,y)==true->deckCount=1;buttons["deck2"]?.contains(x,y)==true->deckCount=2;buttons["start"]?.contains(x,y)==true->{newGame();return true};buttons["exit"]?.contains(x,y)==true->{onExit();return true}};invalidate();return true}
+        if(phase==1){when{buttons["call"]?.contains(x,y)==true->bid(true);buttons["pass"]?.contains(x,y)==true->bid(false)};return true}
+        if(phase==3){when{buttons["again"]?.contains(x,y)==true->newGame();buttons["exit"]?.contains(x,y)==true->onExit()};return true}
+        if(phase==2&&turn==0){
+            if(buttons["play"]?.contains(x,y)==true){playHuman();return true}
+            if(buttons["passTurn"]?.contains(x,y)==true){passHuman();return true}
+            if(buttons["hint"]?.contains(x,y)==true){val sorted=hands[0].sortedWith(cardComparator);val found=chooseAi(sorted,lastPlay);if(found!=null){selected.clear();found.forEach{card->sorted.indexOf(card).takeIf{it>=0}?.let{selected.add(it)}};message="已选出一组可用牌"}else message="没有找到可压制的牌";invalidate();return true}
+            cardRects.forEachIndexed{i,r->if(r.contains(x,y)){if(!selected.add(i))selected.remove(i);invalidate();return true}}
+        }
+        return true
+    }
+}
