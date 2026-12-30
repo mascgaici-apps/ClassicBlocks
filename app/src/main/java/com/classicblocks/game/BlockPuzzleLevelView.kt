@@ -159,7 +159,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
             clearingRows=rows.toIntArray(); clearingCols=cols.toIntArray()
             pendingPieceIndex=index; lineClearActive=true; lineClearPhase=0
             invalidate(); postDelayed(lineClearAnimator,85L)
-        } else finishPlacement(index,0,0)
+        } else finishPlacement(index,0,emptyMap())
     }
 
     private fun completeLineClear() {
