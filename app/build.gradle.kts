@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 54
-        versionName = "1.53"
-        // 1.53 fixes full-range game selector scrolling and focus alignment.
+        versionCode = 55
+        versionName = "1.54"
+        // 1.54 improves selector focus animation, text hierarchy, and direct tap selection.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
