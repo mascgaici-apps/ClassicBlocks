@@ -123,14 +123,8 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     )
     // Normal adds larger, more demanding five-cell combinations.
     private val normalShapeIndexes = simpleShapeIndexes + listOf(13, 14, 15, 16, 17)
-    private fun randomPiece(): Piece {
-        val indexes = when (difficulty) {
-            "easy" -> simpleShapeIndexes
-            "hard" -> shapes.indices.toList()
-            else -> normalShapeIndexes
-        }
-        return Piece(shapes[indexes[Random.nextInt(indexes.size)]])
-    }
+    // Use the complete shape set verified in classic hard-mode play.
+    private fun randomPiece(): Piece = Piece(shapes[Random.nextInt(shapes.size)])
 
     private fun levelTarget() = 2 + (currentLevel - 1) / 5
     private fun remainingSeconds(): Int = ((timeLimitMs - (SystemClock.elapsedRealtime() - startedAt)).coerceAtLeast(0L) / 1000L).toInt()
@@ -325,7 +319,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             // ghost communicates exactly where it will land.
             if (p != null) {
                 val (rows, cols) = dims(p)
-                val unit = min(cell * .96f, 34f*d)
+                val unit = cell * .96f
                 val left = dragX - cols*unit*dragAnchorX; val top = dragY - rows*unit*dragAnchorY
                 p.cells.forEach { (r,c) ->
                     val rect=RectF(left+c*unit,top+r*unit,left+(c+1)*unit,top+(r+1)*unit)
@@ -429,7 +423,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         val piece = pieces.getOrNull(selected)
         val target = piece?.let {
             val (rows, cols) = dims(it)
-            val dragUnit = min(cell * .96f, 34f*d)
+            val dragUnit = cell * .96f
             val centerX = x + (0.5f - dragAnchorX) * cols * dragUnit
             val centerY = y + (0.5f - dragAnchorY) * rows * dragUnit
             boardCell(centerX, centerY)
