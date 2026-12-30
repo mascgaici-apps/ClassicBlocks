@@ -242,7 +242,7 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
   if(layoutEditing){
    when(e.actionMasked){
     MotionEvent.ACTION_DOWN->{
-     layoutDragTarget=when{boardRect.contains(e.x,e.y)->1;cover&&actionGroup.contains(e.x,e.y)->2;layoutDone.contains(e.x,e.y)->3;else->0}
+     layoutDragTarget=when{boardRect.contains(e.x,e.y)->1;layoutProfile=="cover"&&actionGroup.contains(e.x,e.y)->2;layoutDone.contains(e.x,e.y)->3;else->0}
      if(layoutDragTarget==1){layoutDragOffsetX=e.x-boardRect.centerX();layoutDragOffsetY=e.y-boardRect.centerY()}
      if(layoutDragTarget==2){layoutDragOffsetX=e.x-actionGroup.centerX();layoutDragOffsetY=e.y-actionGroup.centerY()}
      return true
