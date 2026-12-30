@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 60
-        versionName = "1.59"
-        // 1.59 keeps the side walls solid and retains invisible cells stacked above the top edge.
+        versionCode = 61
+        versionName = "1.60"
+        // 1.60 routes held-left spawns into the retained hidden stack above the left side.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
