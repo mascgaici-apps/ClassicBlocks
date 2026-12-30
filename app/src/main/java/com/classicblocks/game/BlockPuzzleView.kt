@@ -252,7 +252,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         paint.textSize = min(w, h) * .065f
         canvas.drawText("方块拼图", if (w > h) w * .78f else w / 2f, if (w > h) 28f * d else 35f * d, paint)
         paint.textSize = 13f * d; paint.color = Color.GRAY
-        val status = when (mode) { "level" -> "第$currentLevel/50关  消除 $clearedLines/${levelTarget()} 行"; "timed" -> "限时 ${remainingSeconds()}秒"; else -> "经典${when(difficulty) { "easy" -> "简单"; "hard" -> "困难"; else -> "普通" }}模式" }
+        val status = when (mode) { "level" -> "第$currentLevel/50关  消除 $clearedLines/${levelTarget()} 行"; "timed" -> "限时 ${remainingSeconds()}秒"; else -> "经典模式" }
         canvas.drawText("$status  SCORE $score  BEST $best", if (w > h) w * .78f else w / 2f, if (w > h) 46f * d else 57f * d, paint)
 
         paint.color = Color.rgb(25,25,25); canvas.drawRoundRect(boardRect, 7f*d, 7f*d, paint)
