@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 69
-        versionName = "1.68"
-        // 1.68 adds priority-based four-seat discard claims and replacement draws.
+        versionCode = 70
+        versionName = "1.69"
+        // 1.69 fixes AI post-claim draw state and adds AI chi, concealed kong and added kong.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
