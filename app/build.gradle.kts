@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 59
-        versionName = "1.58"
-        // 1.58 adds invisible left-edge overflow while holding left; visible board behavior remains unchanged.
+        versionCode = 60
+        versionName = "1.59"
+        // 1.59 keeps the side walls solid and retains invisible cells stacked above the top edge.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
