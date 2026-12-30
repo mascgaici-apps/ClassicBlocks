@@ -23,7 +23,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     private val home = RectF()
     private val restart = RectF()
     private val next = RectF()
-    private var pieces = MutableList<3> { Piece(listOf(0 to 0)) as Piece? }
+    private var pieces: MutableList<Piece?> = MutableList(3) { Piece(listOf(0 to 0)) }
     private var level = prefs.getInt("unlocked_level", 1).coerceIn(1, 50)
     private var collected = 0
     private var target = 2
