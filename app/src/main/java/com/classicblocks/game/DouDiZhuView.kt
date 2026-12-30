@@ -79,7 +79,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
                 val px=if(lastPlayer==1)w*.18f else if(lastPlayer==2)w*.82f else w/2
                 val py=if(aiSeat)h*.43f else h*.47f
                 text(c,"${seatName(lastPlayer)}：${play.name()}",px,if(aiSeat)h*.405f else h*.39f,small)
-                drawPlayedCards(c,play.cards,px,py,if(aiSeat)w*.42f else w)
+                drawPlayedCards(c,play.cards,px,py,if(aiSeat)w*.32f else w)
             } ?: text(c,"首轮出牌",w/2,h*.43f,small)
             if(countTrackerEnabled && phase==2) drawCardCounter(c,w,h)
             if(phase==2 && turn==0){
