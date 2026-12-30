@@ -180,7 +180,9 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   hands[seat].add(wall.removeAt(wall.lastIndex));return true
  }
  private fun sortHand(seat:Int){hands[seat].sortWith(compareBy<MTile>{it.suit}.thenBy{it.value})}
- private fun isWin(hand:List<MTile>):Boolean{
+ private fun isWin(hand:List<MTile>,seat:Int=0):Boolean{
+  val requiredSuit=if(seat==0)missingSuit else aiMissingSuits[seat]
+  if(rule.blood && hand.any{it.suit==requiredSuit})return false
   if(hand.size%3!=2)return false
   val counts=IntArray(40);hand.forEach{counts[it.code]++}
   if(rule.sevenPairs&&hand.size==14&&counts.sumOf{it/2}==7&&counts.all{it==0||it==2||it==4})return true
@@ -196,7 +198,10 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  }
  private fun discard(seat:Int,index:Int){
   sortHand(seat);if(index !in hands[seat].indices)return
-  val tile=hands[seat].removeAt(index);discards[seat].add(tile);currentDiscard=tile
+  val tile=hands[seat].removeAt(index)
+  val requiredSuit=if(seat==0)missingSuit else aiMissingSuits[seat]
+  if(rule.blood && hands[seat].any{it.suit==requiredSuit} && tile.suit!=requiredSuit){if(seat==0)message="定缺未打完，必须先打缺门牌";invalidate();return}
+  discards[seat].add(tile);currentDiscard=tile
   turn=(seat+1)%4;drawn=false
   if(seat==0){message="你打出 ${tile.label()}";invalidate();postDelayed({aiTurn()},450)}else{message="电脑打出 ${tile.label()}";invalidate();postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}
  }
@@ -212,7 +217,10 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   if(isWin(h)){winner=turn;page=3;message="电脑自摸胡牌";invalidate();return}
   // AI keeps pairs and sequences when possible; difficulty changes discard randomness.
   val counts=h.groupingBy{it.code}.eachCount()
-  val scored=h.indices.map{idx->
+  val requiredSuit=aiMissingSuits[turn]
+  val mustDiscardMissing=rule.blood && h.any{it.suit==requiredSuit}
+  val candidateIndices=h.indices.filter{!mustDiscardMissing || h[it].suit==requiredSuit}
+  val scored=candidateIndices.map{idx->
    val t=h[idx];val same=counts[t.code]?:1
    val neighbor=if(t.suit<3)(listOf(t.value-2,t.value-1,t.value+1,t.value+2).filter{it in 1..9}.count{v->h.any{it.suit==t.suit&&it.value==v}})else 0
    idx to (same*3+neighbor*2+Random.nextInt(0,if(difficulty==0)3 else if(difficulty==1)2 else 1))
