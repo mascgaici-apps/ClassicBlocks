@@ -57,13 +57,14 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
         // Keep eight entries visible; additional games are reached by vertical swiping.
         rowHeight = viewportHeight / 8f
         // Keep the focused row near the vertical center while allowing the first and last games to be selected.
-        maxScroll = ((options.size - 4) * rowHeight).coerceAtLeast(0f)
+        maxScroll = ((options.size - 1) * rowHeight).coerceAtLeast(0f)
         scrollY = scrollY.coerceIn(0f, maxScroll)
 
         canvas.save()
         canvas.clipRect(0f, listTop, w, listBottom)
         options.indices.forEach { index ->
-            val centerY = listTop + index * rowHeight + rowHeight / 2f - scrollY
+            // Virtual leading/trailing space lets the first and last entries reach the focus line.
+            val centerY = listTop + (index + 4f) * rowHeight - scrollY
             val rect = RectF(0f, centerY - rowHeight / 2f, w, centerY + rowHeight / 2f)
             rowRects[index] = rect
 
@@ -89,12 +90,12 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
 
     private fun focusedIndex(): Int {
         if (rowHeight <= 0f) return 0
-        return (scrollY / rowHeight + 3.5f).roundToInt().coerceIn(options.indices)
+        return (scrollY / rowHeight).roundToInt().coerceIn(options.indices)
     }
 
     private fun hitIndex(x: Float, y: Float): Int {
         if (y < listTop || y >= listBottom) return -1
-        val index = ((y - listTop + scrollY) / rowHeight.coerceAtLeast(1f)).toInt()
+        val index = ((y - listTop + scrollY) / rowHeight.coerceAtLeast(1f) - 3.5f).toInt()
         return index.takeIf { it in options.indices && x >= 0f && x <= width.toFloat() } ?: -1
     }
 
