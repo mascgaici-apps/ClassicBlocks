@@ -17,8 +17,8 @@ import kotlin.math.roundToInt
 
 class GameSelectView(context: Context, private val onSelect: (String) -> Unit) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val options = listOf("俄罗斯方块", "五子棋", "贪食蛇", "2048", "军棋", "象棋", "方块拼图", "超级玛丽", "斗地主")
-    private val ids = listOf("tetris", "gomoku", "snake", "2048", "army", "xiangqi", "blockpuzzle", "platformer", "doudizhu")
+    private val options = listOf("俄罗斯方块", "五子棋", "贪食蛇", "2048", "军棋", "象棋", "方块拼图", "超级玛丽", "斗地主", "地方麻将")
+    private val ids = listOf("tetris", "gomoku", "snake", "2048", "army", "xiangqi", "blockpuzzle", "platformer", "doudizhu", "mahjong")
 
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
