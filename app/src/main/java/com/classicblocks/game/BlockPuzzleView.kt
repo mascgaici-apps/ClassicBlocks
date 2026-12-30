@@ -97,7 +97,10 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         // Regular beginner-friendly six-cell and nine-cell pieces.
         listOf(0 to 0, 0 to 1, 0 to 2, 1 to 0, 1 to 1, 1 to 2),
         listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1, 2 to 0, 2 to 1),
-        (0..2).flatMap { r -> (0..2).map { c -> r to c } }
+        (0..2).flatMap { r -> (0..2).map { c -> r to c } },
+        listOf(0 to 0, 1 to 0, 2 to 0),
+        listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3, 0 to 4),
+        listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0, 4 to 0)
     )
 
     init { isClickable = true; newGame() }
@@ -112,7 +115,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     }
 
     // Difficulty is based on piece geometry, never on changing the 10x10 board.
-    private val simpleShapeIndexes = listOf(0, 1, 2, 4, 5, 6, 18, 19, 20)
+    private val simpleShapeIndexes = listOf(0, 1, 2, 4, 5, 6, 18, 19, 20, 21, 22, 23)
     private val normalShapeIndexes = simpleShapeIndexes + listOf(3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)
     private fun randomPiece(): Piece {
         val indexes = when (difficulty) {
