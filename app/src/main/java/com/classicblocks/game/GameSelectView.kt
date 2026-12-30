@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import kotlin.math.abs
@@ -32,6 +33,8 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
     private var maxScroll = 0f
     private var visualFocus = 0f
     private var focusAnimator: ValueAnimator? = null
+    private var flingAnimator: ValueAnimator? = null
+    private var velocityTracker: VelocityTracker? = null
     private var lastFocusTarget = -1
 
     private val normalText = Color.rgb(174, 174, 174)
@@ -123,6 +126,9 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                flingAnimator?.cancel()
+                velocityTracker?.recycle()
+                velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
                 downY = event.y
                 downScrollY = scrollY
                 dragging = false
@@ -130,6 +136,7 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                velocityTracker?.addMovement(event)
                 val dy = event.y - downY
                 if (!dragging && abs(dy) > touchSlop) {
                     dragging = true
@@ -142,18 +149,46 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                velocityTracker?.addMovement(event)
+                velocityTracker?.computeCurrentVelocity(1000)
+                val fingerVelocityY = velocityTracker?.yVelocity ?: 0f
+                velocityTracker?.recycle()
+                velocityTracker = null
                 val tapped = if (!dragging) hitIndex(event.x, event.y) else -1
                 if (tapped >= 0) {
                     focusAnimator?.cancel()
                     visualFocus = tapped.toFloat()
                     lastFocusTarget = tapped
                     onSelect(ids[tapped])
+                } else if (dragging) {
+                    // Finger-held movement remains direct; release adds only a short glide.
+                    val scrollVelocity = -fingerVelocityY
+                    if (abs(scrollVelocity) > 650f && rowHeight > 0f) {
+                        val glide = (scrollVelocity * 0.10f).coerceIn(-rowHeight * 0.55f, rowHeight * 0.55f)
+                        val target = (scrollY + glide).coerceIn(0f, maxScroll)
+                        if (abs(target - scrollY) > 1f) {
+                            flingAnimator?.cancel()
+                            flingAnimator = ValueAnimator.ofFloat(scrollY, target).apply {
+                                duration = 190L
+                                interpolator = DecelerateInterpolator(1.6f)
+                                addUpdateListener {
+                                    scrollY = (it.animatedValue as Float).coerceIn(0f, maxScroll)
+                                    updateFocusAnimation()
+                                    invalidate()
+                                }
+                                start()
+                            }
+                        }
+                    }
                 }
                 invalidate()
                 performClick()
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                velocityTracker?.recycle()
+                velocityTracker = null
+                flingAnimator?.cancel()
                 dragging = false
                 invalidate()
                 return true
