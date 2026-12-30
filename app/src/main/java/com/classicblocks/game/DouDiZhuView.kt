@@ -115,12 +115,9 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             paint.color=if(i in selected)gray else Color.rgb(225,225,220);paint.style=Paint.Style.FILL;c.drawRoundRect(r,4*density,4*density,paint)
             paint.color=Color.DKGRAY;paint.style=Paint.Style.STROKE;paint.strokeWidth=1*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
             val card=hand[i]
-            if(card.rank==17){
-                paint.color=dark;paint.style=Paint.Style.FILL;c.drawRoundRect(r,4*density,4*density,paint)
-                paint.color=gray;paint.style=Paint.Style.STROKE;paint.strokeWidth=1.2f*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
-                text(c,"大王",r.centerX(),r.centerY()+4*density,12*density,gray)
-            }else if(card.rank==16){
-                text(c,"小王",r.centerX(),r.centerY()+4*density,12*density,dark)
+            if(card.rank>=16){
+                val jokerColor=if(card.rank==16)gray else dark
+                text(c,"JOKER",r.centerX(),r.centerY()+4*density,10*density,jokerColor)
             }else{
                 text(c,card.label,r.left+4*density,r.top+15*density,11*density,dark,Paint.Align.LEFT)
                 text(c,suits[card.suit],r.left+4*density,r.top+29*density,10*density,dark,Paint.Align.LEFT)
@@ -165,12 +162,9 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             val r=RectF(left+index*step,cy-cardH/2,left+index*step+cardW,cy+cardH/2)
             paint.style=Paint.Style.FILL;paint.color=Color.rgb(225,225,220);c.drawRoundRect(r,4*density,4*density,paint)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=1.2f*density;paint.color=dark;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
-            if(card.rank==17){
-                paint.color=dark;paint.style=Paint.Style.FILL;c.drawRoundRect(r,4*density,4*density,paint)
-                paint.color=gray;paint.style=Paint.Style.STROKE;paint.strokeWidth=1.2f*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
-                text(c,"大王",r.centerX(),r.centerY()+4*density,10*density,gray)
-            }else if(card.rank==16){
-                text(c,"小王",r.centerX(),r.centerY()+4*density,10*density,dark)
+            if(card.rank>=16){
+                val jokerColor=if(card.rank==16)gray else dark
+                text(c,"JOKER",r.centerX(),r.centerY()+4*density,9*density,jokerColor)
             }else{
                 text(c,card.label,r.left+3*density,r.top+14*density,10*density,dark,Paint.Align.LEFT)
                 text(c,suits[card.suit],r.left+3*density,r.top+27*density,9*density,dark,Paint.Align.LEFT)
