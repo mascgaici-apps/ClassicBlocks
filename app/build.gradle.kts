@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 66
-        versionName = "1.65"
-        // 1.65 refines Mahjong tile faces, table status layout, and player claim actions.
+        versionCode = 67
+        versionName = "1.66"
+        // 1.66 refines Mahjong tile faces and wires claim-choice UI to real discard flow.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
