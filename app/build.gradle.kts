@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 40
-        versionName = "1.39"
-        // 1.39 adds a thumb-friendly top-board/bottom-tray cover layout and smoother live placement preview.
+        versionCode = 41
+        versionName = "1.40"
+        // 1.40 lifts dragged pieces above the thumb and enlarges the cover-board preview.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
