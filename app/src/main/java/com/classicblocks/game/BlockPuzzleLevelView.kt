@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
@@ -35,6 +36,19 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     private var dragAnchorX = 0.5f
     private var dragAnchorY = 1f
     private var preview: Pair<Int, Int>? = null
+    private var clearingRows = IntArray(0)
+    private var clearingCols = IntArray(0)
+    private var lineClearActive = false
+    private var lineClearPhase = 0
+    private var pendingPieceIndex = -1
+    private val lineClearAnimator = object : Runnable {
+        override fun run() {
+            if (!lineClearActive) return
+            lineClearPhase++
+            if (lineClearPhase >= 4) completeLineClear()
+            else { invalidate(); postDelayed(this, 85L) }
+        }
+    }
     private var cell = 0f
     private val boardRect = RectF()
     private val d = resources.displayMetrics.density
@@ -119,23 +133,36 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     }
     private fun place(index: Int, row: Int, col: Int) {
         val p = pieces.getOrNull(index) ?: return
-        if (!fits(p,row,col)) return
+        if (lineClearActive || !fits(p,row,col)) return
         p.cells.forEach { (r,c) -> board[row+r][col+c] = true }
         val rows = (0..9).filter { r -> (0..9).all { c -> board[r][c] } }
         val cols = (0..9).filter { c -> (0..9).all { r -> board[r][c] } }
-        var gained = 0
-        rows.forEach { r -> for (c in 0..9) { if (marks[r][c] > 0) gained++; board[r][c] = false; marks[r][c] = 0 } }
-        cols.forEach { c -> for (r in 0..9) { if (marks[r][c] > 0) gained++; board[r][c] = false; marks[r][c] = 0 } }
-        collected += gained
-        score += p.cells.size + (rows.size + cols.size) * 10 + gained * 5
-        pieces[index] = null
-        selected = -1; dragging = false; preview = null
-        if (collected >= target) {
-            prefs.edit().putInt("unlocked_level", max(prefs.getInt("unlocked_level",1), (level+1).coerceAtMost(50))).apply()
-        } else {
-            if (pieces.all { it == null }) pieces = MutableList(3) { Piece(shapesForLevel().random()) }
-            if (!anyMove()) { /* game-over is derived in draw from no legal move */ }
-        }
+        if (rows.isNotEmpty() || cols.isNotEmpty()) {
+            clearingRows=rows.toIntArray(); clearingCols=cols.toIntArray()
+            pendingPieceIndex=index; lineClearActive=true; lineClearPhase=0
+            invalidate(); postDelayed(lineClearAnimator,85L)
+        } else finishPlacement(index,0,0)
+    }
+
+    private fun completeLineClear() {
+        val gained = clearingRows.sumOf { r -> (0..9).count { c -> marks[r][c] > 0 } } +
+            clearingCols.sumOf { c -> (0..9).count { r -> marks[r][c] > 0 && r !in clearingRows } }
+        clearingRows.forEach { r -> for(c in 0..9){board[r][c]=false;marks[r][c]=0} }
+        clearingCols.forEach { c -> for(r in 0..9){board[r][c]=false;marks[r][c]=0} }
+        val index=pendingPieceIndex
+        val lineCount=clearingRows.size+clearingCols.size
+        clearingRows=IntArray(0);clearingCols=IntArray(0);pendingPieceIndex=-1
+        lineClearActive=false;lineClearPhase=0
+        finishPlacement(index,lineCount,gained)
+    }
+
+    private fun finishPlacement(index:Int,lineCount:Int,gained:Int) {
+        val p=pieces.getOrNull(index) ?: return
+        collected+=gained
+        score+=p.cells.size+lineCount*10+gained*5
+        pieces[index]=null;selected=-1;dragging=false;preview=null
+        if(collected>=target) prefs.edit().putInt("unlocked_level",max(prefs.getInt("unlocked_level",1),(level+1).coerceAtMost(50))).apply()
+        else if(pieces.all{it==null}) pieces=MutableList(3){Piece(shapesForLevel().random())}
         invalidate()
     }
 
@@ -172,13 +199,16 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
             val rect=RectF(x+1f*d,y+1f*d,x+cell-1f*d,y+cell-1f*d)
             if(board[r][col]) {
                 drawBlock(c,rect)
-                if(marks[r][col]>0) {
-                    paint.color=Color.LTGRAY;paint.textAlign=Paint.Align.CENTER
-                    paint.textSize=cell*.58f;paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
-                    c.drawText(arrayOf("","◆","♥","★")[marks[r][col]],rect.centerX(),rect.centerY()+cell*.20f,paint)
-                }
+                if(marks[r][col]>0) drawGoalGlyph(c,rect,marks[r][col])
             } else { paint.color=Color.rgb(43,43,43);c.drawRoundRect(rect,2f*d,2f*d,paint) }
         }
+        if(lineClearActive && lineClearPhase%2==0) {
+            paint.color=Color.WHITE;paint.alpha=235
+            clearingRows.forEach { r -> val y=boardRect.top+r*cell;c.drawRect(boardRect.left,y,boardRect.right,y+cell,paint) }
+            clearingCols.forEach { col -> val x=boardRect.left+col*cell;c.drawRect(x,boardRect.top,x+cell,boardRect.bottom,paint) }
+            paint.alpha=255
+        }
+        if(lineClearActive) postInvalidateDelayed(85L)
         for(i in 0..2) pieces[i]?.let { if(!(dragging&&selected==i)) drawPiece(c,it,tray[i]) }
         if(dragging&&selected>=0) {
             val p=pieces[selected]
@@ -188,7 +218,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
                     boardRect.left+(origin.second+col+1)*cell-2f*d,boardRect.top+(origin.first+r+1)*cell-2f*d))
             }
             if(p!=null) {
-                val (rows,cols)=dims(p);val unit=min(cell*.96f,34f*d)
+                val (rows,cols)=dims(p);val unit=cell*.96f
                 val left=dragX-cols*unit*dragAnchorX;val top=dragY-rows*unit*dragAnchorY
                 p.cells.forEach { (r,col)->drawBlock(c,RectF(left+col*unit,top+r*unit,left+(col+1)*unit,top+(r+1)*unit)) }
             }
@@ -206,14 +236,36 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         }
     }
 
+    // Same recessed LCD block treatment as classic mode.
     private fun drawBlock(c:Canvas,r:RectF) {
-        paint.style=Paint.Style.FILL;paint.color=Color.rgb(175,175,175);c.drawRoundRect(r,3f*d,3f*d,paint)
-        val inset=max(1f*d,r.width()*.20f)
-        paint.color=Color.rgb(45,45,45);c.drawRoundRect(RectF(r.left+inset,r.top+inset,r.right-inset,r.bottom-inset),2f*d,2f*d,paint)
-        paint.color=Color.rgb(145,145,145);paint.style=Paint.Style.STROKE;paint.strokeWidth=1f*d
-        c.drawRoundRect(RectF(r.left+inset*.6f,r.top+inset*.6f,r.right-inset*.6f,r.bottom-inset*.6f),2f*d,2f*d,paint)
+        val size=min(r.width(),r.height()).coerceAtLeast(1f)
+        val inset=max(0.8f,size*.075f)
+        val outer=RectF(r.left+inset,r.top+inset,r.right-inset,r.bottom-inset)
+        val radius=max(1f,size*.08f)
+        paint.color=Color.rgb(175,175,175);paint.style=Paint.Style.FILL;c.drawRoundRect(outer,radius,radius,paint)
+        val channelInset=max(1f,size*.16f)
+        val channel=RectF(outer.left+channelInset,outer.top+channelInset,outer.right-channelInset,outer.bottom-channelInset)
+        paint.color=Color.rgb(88,88,88);c.drawRoundRect(channel,radius*.55f,radius*.55f,paint)
+        val centerInset=max(1f,size*.23f)
+        val center=RectF(outer.left+centerInset,outer.top+centerInset,outer.right-centerInset,outer.bottom-centerInset)
+        paint.color=Color.BLACK;c.drawRoundRect(center,radius*.35f,radius*.35f,paint)
+        paint.color=Color.rgb(175,175,175);paint.style=Paint.Style.STROKE;paint.strokeWidth=max(.45f,size*.018f)
+        val detail=RectF(center.left+size*.035f,center.top+size*.035f,center.right-size*.035f,center.bottom-size*.035f)
+        if(detail.width()>1f&&detail.height()>1f)c.drawRoundRect(detail,radius*.22f,radius*.22f,paint)
         paint.style=Paint.Style.FILL
     }
+    private fun drawGoalGlyph(c:Canvas, rect:RectF, type:Int) {
+        val cx=rect.centerX();val cy=rect.centerY();val radius=min(rect.width(),rect.height())*.24f
+        val path=Path()
+        when(type) {
+            1 -> { path.moveTo(cx,cy-radius);path.lineTo(cx+radius,cy);path.lineTo(cx,cy+radius);path.lineTo(cx-radius,cy);path.close() }
+            2 -> { path.moveTo(cx,cy+radius*.88f);path.cubicTo(cx-radius*1.55f,cy-radius*.10f,cx-radius*.95f,cy-radius*1.35f,cx,cy-radius*.48f);path.cubicTo(cx+radius*.95f,cy-radius*1.35f,cx+radius*1.55f,cy-radius*.10f,cx,cy+radius*.88f);path.close() }
+            else -> { for(i in 0 until 10){val angle=(-Math.PI/2.0+i*Math.PI/5.0).toFloat();val rr=if(i%2==0)radius else radius*.43f;val x=cx+kotlin.math.cos(angle)*rr;val y=cy+kotlin.math.sin(angle)*rr;if(i==0)path.moveTo(x,y)else path.lineTo(x,y)};path.close() }
+        }
+        paint.color=Color.LTGRAY;paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f*d,cell*.045f);paint.strokeJoin=Paint.Join.ROUND
+        c.drawPath(path,paint);paint.style=Paint.Style.FILL
+    }
+
     private fun drawPiece(c:Canvas,p:Piece,box:RectF) {
         val (rows,cols)=dims(p);val unit=min(min(box.width()/(cols+1f),box.height()/(rows+1f)),18f*d)
         val left=box.centerX()-cols*unit/2f;val top=box.centerY()-rows*unit/2f
@@ -245,7 +297,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
                 if(home.contains(e.x,e.y)){onHome();return true}
                 if(restart.contains(e.x,e.y)){loadLevel();return true}
                 if(collected>=target&&next.contains(e.x,e.y)){if(level<50){level++;loadLevel()}else onHome();return true}
-                if(collected>=target||!anyMove())return true
+                if(lineClearActive||collected>=target||!anyMove())return true
                 dragX=e.x;dragY=e.y;selected=-1;dragAnchorX=.5f;dragAnchorY=1f
                 for(i in 0..2) if(tray[i].contains(e.x,e.y)&&pieces[i]!=null){selected=i;dragging=true;updatePreview(e.x,e.y);invalidate();return true}
                 return true
