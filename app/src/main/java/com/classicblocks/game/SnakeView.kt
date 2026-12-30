@@ -15,7 +15,7 @@ import kotlin.random.Random
 class SnakeView(context: Context, private val onHome: () -> Unit) : View(context) {
     private data class Cell(val x: Int, val y: Int)
     private enum class Dir { UP, DOWN, LEFT, RIGHT }
-    private enum class Control { UP, DOWN, LEFT, RIGHT }
+    private enum class Control { BOARD, UP, DOWN, LEFT, RIGHT }
 
     private val cols = 20
     private val rows = 20
@@ -50,7 +50,10 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
     private var dragOffsetY = 0f
     private var touchX = 0f
     private var touchY = 0f
-    private var layoutLandscape = false
+    private var layoutProfile = "port"
+    private var resizing: Control? = null
+    private var pinchStartDistance = 0f
+    private var pinchStartScale = 1f
 
     private val tick = object : Runnable {
         override fun run() {
@@ -160,6 +163,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
     }
 
     private fun controlRect(control: Control): RectF = when (control) {
+        Control.BOARD -> board
         Control.UP -> up
         Control.DOWN -> down
         Control.LEFT -> left
@@ -168,6 +172,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
 
     private fun setControlRect(control: Control, rect: RectF) {
         when (control) {
+            Control.BOARD -> board = rect
             Control.UP -> up = rect
             Control.DOWN -> down = rect
             Control.LEFT -> left = rect
@@ -177,11 +182,16 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
 
     private fun applySavedControlPosition(control: Control) {
         if (editingLayout && dragging == control) return
-        val key = "${if (layoutLandscape) "land" else "port"}_${control.name.lowercase()}"
+        val key = if (control == Control.BOARD) "${layoutProfile}_board" else "${layoutProfile}_${control.name.lowercase()}"
         val nx = prefs.getFloat("${key}_x", -1f)
         val ny = prefs.getFloat("${key}_y", -1f)
         if (nx < 0f || ny < 0f) return
         val rect = controlRect(control)
+        if (control != Control.BOARD) {
+            val scale = prefs.getFloat("${key}_scale",1f).coerceIn(.65f,1.55f)
+            val cx0=rect.centerX(); val cy0=rect.centerY()
+            rect.set(cx0-rect.width()*scale/2f,cy0-rect.height()*scale/2f,cx0+rect.width()*scale/2f,cy0+rect.height()*scale/2f)
+        }
         val cx = nx * width
         val cy = ny * height
         val halfW = rect.width() / 2f
@@ -203,7 +213,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
     }
 
     private fun restoreControlPositions() {
-        val prefix = if (layoutLandscape) "land_" else "port_"
+        val prefix = "${layoutProfile}_"
         prefs.edit().remove("${prefix}up_x").remove("${prefix}up_y")
             .remove("${prefix}down_x").remove("${prefix}down_y")
             .remove("${prefix}left_x").remove("${prefix}left_y")
@@ -217,7 +227,9 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
         val w = width.toFloat()
         val h = height.toFloat()
         val landscape = w > h * 1.18f
-        layoutLandscape = landscape
+        val cover = w / h.coerceAtLeast(1f) in .78f..1.22f
+        val sideBySide = landscape || cover
+        layoutProfile = when { cover -> "cover"; landscape -> "land"; else -> "port" }
 
         paint.color = Color.rgb(190, 190, 190)
         paint.textAlign = Paint.Align.CENTER
@@ -225,10 +237,12 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
         paint.textSize = (minOf(w, h) * .055f).coerceIn(18f, 30f)
         c.drawText("贪 食 蛇", w / 2, minOf(h * .075f, 38f * resources.displayMetrics.density), paint)
 
-        val side = if (landscape) minOf(h * .70f, w * .52f) else minOf(w * .88f, h * .55f)
-        val top = if (landscape) h * .13f else h * .105f
-        val l = if (landscape) w * .06f else (w - side) / 2f
+        val boardScale = prefs.getFloat("${layoutProfile}_board_scale",1f).coerceIn(.68f,1.35f)
+        val side = (if (sideBySide) minOf(h * .70f, w * .52f) else minOf(w * .88f, h * .55f)) * boardScale
+        val top = if (sideBySide) h * .13f else h * .105f
+        val l = if (sideBySide) w * .06f else (w - side) / 2f
         board = RectF(l, top, l + side, top + side)
+        applySavedControlPosition(Control.BOARD)
         cell = side / cols
 
         paint.style = Paint.Style.FILL
@@ -305,7 +319,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
         val infoY = board.bottom + cell * .75f
         c.drawText("得分 $score    最高 $high    速度 $speed", w / 2, infoY.coerceAtMost(h * .91f), paint)
 
-        if (landscape) {
+        if (sideBySide) {
             val cx = w * .79f
             val cy = h * .51f
             val bw = minOf(w * .13f, h * .20f)
@@ -369,7 +383,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
             paint.style = Paint.Style.FILL
             paint.color = Color.YELLOW
             paint.textSize = (minOf(w, h) * .032f).coerceIn(12f, 18f)
-            c.drawText("拖动方向键，调整到顺手的位置", w / 2, h * .115f, paint)
+            c.drawText("拖动棋盘或方向键；双指捏合调整大小", w / 2, h * .115f, paint)
         }
 
         if (!running || gameOver || lifecyclePaused) {
@@ -412,7 +426,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
                 touchX = e.x
                 touchY = e.y
                 if (editingLayout) {
-                    dragging = controlAt(e.x, e.y)
+                    dragging = if (board.contains(e.x,e.y)) Control.BOARD else controlAt(e.x, e.y)
                     dragging?.let {
                         val r = controlRect(it)
                         dragOffsetX = e.x - r.centerX()
@@ -421,8 +435,26 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
                 }
                 return true
             }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                val target = dragging
+                if (editingLayout && target != null && e.pointerCount >= 2) {
+                    val dx=e.getX(0)-e.getX(1); val dy=e.getY(0)-e.getY(1)
+                    pinchStartDistance=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(1f)
+                    val key=if(target==Control.BOARD) "${layoutProfile}_board_scale" else "${layoutProfile}_${target.name.lowercase()}_scale"
+                    pinchStartScale=prefs.getFloat(key,1f)
+                    resizing=target; dragging=null
+                }
+                return true
+            }
             MotionEvent.ACTION_MOVE -> {
-                dragging?.let { moveControl(it, e.x, e.y) }
+                if (editingLayout && resizing != null && e.pointerCount >= 2) {
+                    val dx=e.getX(0)-e.getX(1); val dy=e.getY(0)-e.getY(1)
+                    val scale=(pinchStartScale*kotlin.math.sqrt(dx*dx+dy*dy)/pinchStartDistance).coerceIn(.65f,1.55f)
+                    val target=resizing!!
+                    val key=if(target==Control.BOARD) "${layoutProfile}_board_scale" else "${layoutProfile}_${target.name.lowercase()}_scale"
+                    prefs.edit().putFloat(key,scale).apply()
+                    invalidate()
+                } else dragging?.let { moveControl(it, e.x, e.y) }
                 return true
             }
             MotionEvent.ACTION_UP -> {
@@ -441,6 +473,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
                         // Keep the edit surface predictable: controls are moved by dragging.
                     }
                     dragging = null
+                    resizing = null
                     invalidate()
                     return true
                 }
@@ -480,8 +513,10 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
                 performClick()
                 return true
             }
+            MotionEvent.ACTION_POINTER_UP -> { resizing = null; return true }
             MotionEvent.ACTION_CANCEL -> {
                 dragging = null
+                resizing = null
                 return true
             }
         }
