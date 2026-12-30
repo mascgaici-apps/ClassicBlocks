@@ -45,6 +45,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private var page=0 // 0 regions, 1 variants, 2 table, 3 result
  private var region="四川"; private var rule=mahjongRules[0]
  private var regionScroll=0; private var difficulty=1
+ private var downY=0f
  private val regions=mahjongRules.map{it.region}.distinct()
  private var wall=mutableListOf<MTile>()
  private var hands=Array(4){mutableListOf<MTile>()}
@@ -132,9 +133,10 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    text(c,when(winner){0->"你胡牌了！"; -1->"流局"; else->"电脑胡牌"},w/2,h*.84f,u*.05f)
    btn(c,"again","再来一局",RectF(w*.27f,h*.88f,w*.73f,h*.88f+42*d))
   }else{
-   btn(c,"discard","打出选中牌",RectF(w*.04f,h*.84f,w*.32f,h*.84f+42*d),selected>=0)
-   btn(c,"win","自摸 / 胡牌",RectF(w*.35f,h*.84f,w*.65f,h*.84f+42*d))
-   btn(c,"exitTable","退出牌局",RectF(w*.68f,h*.84f,w*.96f,h*.84f+42*d))
+   btn(c,"draw","摸牌",RectF(w*.025f,h*.84f,w*.245f,h*.84f+42*d),turn==0&&!drawn)
+   btn(c,"discard","出牌",RectF(w*.265f,h*.84f,w*.485f,h*.84f+42*d),turn==0&&drawn&&selected>=0)
+   btn(c,"win","自摸",RectF(w*.505f,h*.84f,w*.725f,h*.84f+42*d),turn==0&&drawn)
+   btn(c,"exitTable","退出",RectF(w*.745f,h*.84f,w*.975f,h*.84f+42*d))
   }
  }
  private fun drawTile(c:Canvas,t:MTile,r:RectF,face:Boolean){
