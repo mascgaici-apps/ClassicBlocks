@@ -116,12 +116,20 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             paint.color=Color.DKGRAY;paint.style=Paint.Style.STROKE;paint.strokeWidth=1*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
             val card=hand[i]
             if(card.rank>=16){
-                val jokerColor=if(card.rank==16)gray else dark
-                text(c,"JOKER",r.centerX(),r.centerY()+4*density,10*density,jokerColor)
+                drawJokerCorner(c,r,card.rank,if(rows==2)7.5f*density else 9f*density)
             }else{
                 text(c,card.label,r.left+4*density,r.top+15*density,11*density,dark,Paint.Align.LEFT)
                 text(c,suits[card.suit],r.left+4*density,r.top+29*density,10*density,dark,Paint.Align.LEFT)
             }
+        }
+    }
+    // Traditional joker index: JOKER is printed vertically in the card corner.
+    private fun drawJokerCorner(c:Canvas,r:RectF,rank:Int,size:Float){
+        val color=if(rank==16)gray else dark
+        val letters="JOKER"
+        val line=size*.88f
+        for(i in letters.indices){
+            text(c,letters[i].toString(),r.left+5*density,r.top+(i+1)*line,size,color,Paint.Align.LEFT)
         }
     }
     private fun drawCardCounter(c:Canvas,w:Float,h:Float){
@@ -163,8 +171,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             paint.style=Paint.Style.FILL;paint.color=Color.rgb(225,225,220);c.drawRoundRect(r,4*density,4*density,paint)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=1.2f*density;paint.color=dark;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
             if(card.rank>=16){
-                val jokerColor=if(card.rank==16)gray else dark
-                text(c,"JOKER",r.centerX(),r.centerY()+4*density,9*density,jokerColor)
+                drawJokerCorner(c,r,card.rank,7.5f*density)
             }else{
                 text(c,card.label,r.left+3*density,r.top+14*density,10*density,dark,Paint.Align.LEFT)
                 text(c,suits[card.suit],r.left+3*density,r.top+27*density,9*density,dark,Paint.Align.LEFT)
@@ -207,31 +214,72 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
         return candidate.kind==target.kind&&candidate.count==target.count&&candidate.high>target.high
     }
     private fun chooseAi(hand:List<PokerCard>,target:PokerPlay?):List<PokerCard>?{
-        if(target==null)return hand.minByOrNull{it.rank}?.let{listOf(it)}
+        val groups=hand.groupBy{it.rank}.mapValues{it.value.sortedWith(cardComparator)}
         val candidates=mutableListOf<List<PokerCard>>()
-        val groups=hand.groupBy{it.rank}
-        val need=target.count
-        for((_,g) in groups)if(g.size>=need&&need<=4)candidates.add(g.take(need))
-        if(target.kind==1||target.kind==2||target.kind==3){
-            for((_,g) in groups)if(g.size>=need)candidates.add(g.take(need))
-        }
-        if(target.kind==4||target.kind==5){
-            for((_,g) in groups)if(g.size>=3)for((_,other) in groups)if(other.first().rank!=g.first().rank&&other.size>=need-3)candidates.add(g.take(3)+other.take(need-3))
-        }
-        if(target.kind==6||target.kind==7||target.kind==8){
-            val per=if(target.kind==6)1 else if(target.kind==7)2 else 3
-            val len=need/per
-            val available=groups.keys.sorted()
-            for(start in available.indices)for(end in start until available.size){
-                val seq=available.subList(start,end+1)
-                if(seq.size==len&&seq.last()<=14&&seq.zipWithNext().all{it.second==it.first+1}&&seq.all{groups[it]!!.size>=per})
-                    candidates.add(seq.flatMap{groups[it]!!.take(per)})
+        fun add(cards:List<PokerCard>){if(cards.isNotEmpty() && classify(cards)!=null)candidates.add(cards)}
+        val ranks=groups.keys.sorted()
+        if(target==null){
+            ranks.forEach{rank->if(groups[rank]!!.size>=3)add(groups[rank]!!.take(3))}
+            ranks.forEach{rank->if(groups[rank]!!.size>=2)add(groups[rank]!!.take(2))}
+            val singleRanks=ranks.filter{groups[it]!!.size==1 && it in 3..14}
+            for(startIndex in singleRanks.indices)for(endIndex in startIndex+4 until singleRanks.size){
+                val seq=singleRanks.subList(startIndex,endIndex+1)
+                if(seq.size>=5 && seq.last()-seq.first()+1==seq.size && seq.zipWithNext().all{it.second==it.first+1})
+                    add(seq.flatMap{groups[it]!!.take(1)})
             }
+            ranks.forEach{rank->add(groups[rank]!!.take(1))}
+        }else{
+            val need=target.count
+            when(target.kind){
+                1,2,3 -> ranks.forEach{rank->if(groups[rank]!!.size>=need)add(groups[rank]!!.take(need))}
+                4,5 -> ranks.forEach{rank->
+                    val triple=groups[rank]!!
+                    if(triple.size>=3){
+                        val wingNeed=need-3
+                        val wings=groups.filterKeys{it!=rank}.values.filter{it.size>=wingNeed}.flatten().take(wingNeed)
+                        if(wings.size==wingNeed)add(triple.take(3)+wings)
+                    }
+                }
+                6,7,8 -> {
+                    val per=if(target.kind==6)1 else if(target.kind==7)2 else 3
+                    val len=need/per
+                    for(startIndex in ranks.indices)for(endIndex in startIndex until ranks.size){
+                        val seq=ranks.subList(startIndex,endIndex+1)
+                        if(seq.size==len && seq.last()<=14 && seq.zipWithNext().all{it.second==it.first+1} && seq.all{groups[it]!!.size>=per})
+                            add(seq.flatMap{groups[it]!!.take(per)})
+                    }
+                }
+            }
+            ranks.forEach{rank->if(groups[rank]!!.size==4)add(groups[rank]!!.take(4))}
+            val little=groups[16]?.firstOrNull();val big=groups[17]?.firstOrNull()
+            if(little!=null&&big!=null)add(listOf(little,big))
         }
-        candidates.addAll(groups.values.filter{it.size==4}.map{it.take(4)})
-        val jokers=hand.filter{it.rank>=16}.groupBy{it.rank}
-        if(jokers[16]?.isNotEmpty()==true&&jokers[17]?.isNotEmpty()==true)candidates.add(listOf(jokers[16]!!.first(),jokers[17]!!.first()))
-        return candidates.mapNotNull{cs->classify(cs)?.let{it to cs}}.filter{beats(it.first,target)}.minWithOrNull(compareBy<Pair<PokerPlay,List<PokerCard>>>{if(it.first.kind==10)100 else if(it.first.kind==9)50 else it.first.high}.thenBy{it.first.count})?.second
+        fun breakCost(cards:List<PokerCard>):Int{
+            var cost=0
+            val used=cards.groupingBy{it.rank}.eachCount()
+            for((rank,n) in used){
+                val total=groups[rank]?.size?:0
+                if(n<total)cost+=when(total){2->5;3->12;else->30}
+            }
+            for((rank,n) in used)if(n==1 && (groups[rank]?.size?:0)==1 && rank in 3..14){
+                val available=(3..14).filter{groups.containsKey(it)}
+                val belongs=(3..10).any{begin->val run=(begin..begin+4).toList();rank in run && run.all{it in available}}
+                if(belongs)cost+=18
+            }
+            return cost
+        }
+        val legal=candidates.distinctBy{cards->cards.sortedWith(cardComparator).joinToString("|"){card->"${card.rank}:${card.suit}:${card.deck}"}}
+            .mapNotNull{cards->classify(cards)?.let{it to cards}}.filter{beats(it.first,target)}
+        if(legal.isEmpty())return null
+        return if(target==null){
+            legal.minWithOrNull(compareBy<Pair<PokerPlay,List<PokerCard>>>{
+                when(it.first.kind){3->0;2->1;6->2;1->3;9->8;10->9;else->4}
+            }.thenBy{it.first.high}.thenBy{breakCost(it.second)})?.second
+        }else{
+            legal.minWithOrNull(compareBy<Pair<PokerPlay,List<PokerCard>>>{
+                (if(it.first.kind==9)100 else if(it.first.kind==10)200 else 0)+breakCost(it.second)
+            }.thenBy{it.first.high}.thenBy{it.first.count})?.second
+        }
     }
     private fun removeCards(player:Int,cards:List<PokerCard>){cards.forEach{hands[player].remove(it)}}
     private fun bid(call:Boolean){
