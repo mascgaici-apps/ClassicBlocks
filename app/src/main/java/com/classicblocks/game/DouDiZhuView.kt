@@ -88,7 +88,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
         text(c,"你的手牌  ${hand.size} 张",w/2,areaTop-8*density,13*density,Color.GRAY)
         val rows=if(hand.size>20)2 else 1
         val perRow=(hand.size+rows-1)/rows
-        val cardW=min(58*density,(w-12*density)/max(1,perRow).toFloat())
+        val cardW=min(52*density,(w-12*density)*0.28f)
         val cardH=min(if(rows==2)48*density else 76*density,(areaBottom-areaTop-5*density*(rows-1))/rows)
         for(i in hand.indices){
             val row=i/perRow;val col=i%perRow
