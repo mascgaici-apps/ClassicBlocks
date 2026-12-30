@@ -71,7 +71,7 @@ class GameSelectView(context: Context, private val onSelect: (String) -> Unit) :
             paint.style = Paint.Style.FILL
             paint.typeface = android.graphics.Typeface.create(
                 "sans-serif",
-                if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.MEDIUM
+                if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
             )
             paint.textAlign = Paint.Align.CENTER
             paint.color = if (selected) selectedText else normalText
