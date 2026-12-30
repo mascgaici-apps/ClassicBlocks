@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 36
-        versionName = "1.35"
-        // 1.35 displays J/Q/K and gives the two jokers distinct grayscale faces.
+        versionCode = 37
+        versionName = "1.36"
+        // 1.36 uses standard card faces with grayscale JOKER lettering.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
