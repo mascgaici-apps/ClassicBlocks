@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 65
-        versionName = "1.64"
-        // 1.63 adds Sichuan missing-suit selection and blood-battle self-draw continuation.
+        versionCode = 66
+        versionName = "1.65"
+        // 1.65 refines Mahjong tile faces, table status layout, and player claim actions.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
