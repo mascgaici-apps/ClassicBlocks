@@ -115,8 +115,14 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     }
 
     // Difficulty is based on piece geometry, never on changing the 10x10 board.
-    private val simpleShapeIndexes = listOf(0, 1, 2, 4, 5, 6, 18, 19, 20, 21, 22, 23)
-    private val normalShapeIndexes = simpleShapeIndexes + listOf(3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)
+    // Beginner pieces include several recognizable small polyominoes (L, corner,
+    // T and zig-zag forms), not just straight bars and solid rectangles.
+    private val simpleShapeIndexes = listOf(
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+        18, 19, 20, 21, 22, 23
+    )
+    // Normal adds larger, more demanding five-cell combinations.
+    private val normalShapeIndexes = simpleShapeIndexes + listOf(13, 14, 15, 16, 17)
     private fun randomPiece(): Piece {
         val indexes = when (difficulty) {
             "easy" -> simpleShapeIndexes
