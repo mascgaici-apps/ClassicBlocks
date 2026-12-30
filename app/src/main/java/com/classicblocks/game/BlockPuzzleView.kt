@@ -113,9 +113,9 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
 
     private fun randomPiece(): Piece {
         val available = when (difficulty) {
-            "easy" -> shapes.take(12) // singles, short lines, 2x2, 2x3 and 3x3 blocks
+            "easy" -> shapes.take(8) + shapes.drop(18) // small shapes plus 2x3, 3x2 and 3x3 blocks
             "hard" -> shapes
-            else -> shapes.take(15)
+            else -> shapes.take(15) + shapes.drop(18)
         }
         return Piece(available[Random.nextInt(available.size)])
     }
