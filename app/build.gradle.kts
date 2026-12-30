@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 56
-        versionName = "1.55"
-        // 1.55 makes Dou Dizhu drag selection reversible, including drag-back deselection.
+        versionCode = 57
+        versionName = "1.56"
+        // 1.56 adds subtle release inertia to the game selection list.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
