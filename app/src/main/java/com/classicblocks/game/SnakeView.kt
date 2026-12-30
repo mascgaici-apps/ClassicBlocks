@@ -320,7 +320,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
         paint.textSize = (minOf(w, h) * .029f).coerceIn(11f, 17f)
         paint.typeface = android.graphics.Typeface.DEFAULT
         val infoY = board.bottom + cell * .75f
-        c.drawText("得分 $score    最高 $high    速度 $speed", w / 2, infoY.coerceAtMost(h * .91f), paint)
+        c.drawText("得分 $score    最高 $high    速度 $speed", if (sideBySide) board.centerX() else w / 2, infoY.coerceAtMost(h * .91f), paint)
 
         if (sideBySide) {
             val cx = w * .79f
@@ -420,6 +420,7 @@ class SnakeView(context: Context, private val onHome: () -> Unit) : View(context
         val nx = (x - dragOffsetX - rect.width() / 2f).coerceIn(0f, (width - rect.width()).coerceAtLeast(0f))
         val ny = (y - dragOffsetY - rect.height() / 2f).coerceIn(0f, (height - rect.height()).coerceAtLeast(0f))
         rect.offsetTo(nx, ny)
+        saveControlPosition(control)
         invalidate()
     }
 
