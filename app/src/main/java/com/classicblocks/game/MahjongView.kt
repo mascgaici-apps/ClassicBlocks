@@ -173,7 +173,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   for(s in 0..3){val maxV=if(s==3)7 else 9;if(s<3||rule.honors)for(v in 1..maxV)repeat(4){wall.add(MTile(s,v))}}
   wall.shuffle();hands=Array(4){mutableListOf()};discards=Array(4){mutableListOf()}
   repeat(13){for(seat in 0..3)hands[seat].add(wall.removeAt(wall.lastIndex))}
-  turn=0;drawn=false;selected=-1;winner=-1;page=2;message="轮到你摸牌";invalidate()
+  turn=0;drawn=false;selected=-1;winner=-1;aiMissingSuits=IntArray(4){if(it==0)missingSuit else Random.nextInt(0,3)};if(rule.blood){page=4;message="请选择定缺花色"}else{page=2;message="轮到你摸牌"};invalidate()
  }
  private fun drawFor(seat:Int):Boolean{
   if(wall.isEmpty())return false
@@ -240,6 +240,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   when{
    action.startsWith("region:")-> {region=action.substringAfter(":");page=1;rule=mahjongRules.first{it.region==region}}
    action.startsWith("rule:")-> {rule=mahjongRules.first{it.id==action.substringAfter(":")};startGame()}
+   action.startsWith("missing:")-> {missingSuit=action.substringAfter(":").toInt();page=2;message="已定缺，请摸牌"}
    action=="difficulty"->{difficulty=(difficulty+1)%3}
    action=="backRegions"->page=0
    action=="exit"||action=="exitTable"->onExit()
