@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 58
-        versionName = "1.57"
-        // 1.57 adds a short Tetris landing adjustment window and preserves held direction across piece spawns.
+        versionCode = 59
+        versionName = "1.58"
+        // 1.58 adds invisible left-edge overflow while holding left; visible board behavior remains unchanged.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
