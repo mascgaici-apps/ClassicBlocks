@@ -97,9 +97,8 @@ class TetrisView(context: Context) : View(context) {
     private var boardDragRect = RectF()
     private var downHeld = false
     private var heldHorizontal = 0
-    // Set only when the player holds LEFT and deliberately pushes a piece past the left wall.
-    // Out-of-board cells remain invisible; in-board cells still collide and lock normally.
-    private var currentCanOverflowLeft = false
+    // Cells stacked above the visible top edge are retained for hidden left-side stacking.
+    private val hiddenCells = mutableMapOf<Pair<Int, Int>, Int>()
     private var horizontalPressedAt = 0L
     private var horizontalRepeatedAt = 0L
     // Brief grounded grace period: allow a final lateral adjustment before locking.
@@ -192,8 +191,8 @@ class TetrisView(context: Context) : View(context) {
         cells.all { c ->
             val x = p.x + c[0] + dx
             val y = p.y + c[1] + dy
-            (x in 0 until cols || (currentCanOverflowLeft && x < 0)) && y < rows &&
-                (x < 0 || y < 0 || board[y][x] == 0)
+            x in 0 until cols && y < rows &&
+                (if (y < 0) hiddenCells[ x to y ] == null else board[y][x] == 0)
         }
 
     private fun move(dx: Int, dy: Int): Boolean {
@@ -204,7 +203,6 @@ class TetrisView(context: Context) : View(context) {
     }
 
     private fun moveSideways(dx: Int): Boolean {
-        if (dx < 0 && heldHorizontal == -1) currentCanOverflowLeft = true
         if (!move(dx, 0)) return false
         // A successful adjustment while grounded briefly renews the lock window,
         // with a cap so a player cannot stall a piece forever against a ledge.
@@ -261,11 +259,13 @@ class TetrisView(context: Context) : View(context) {
         current.cells.forEach { c ->
             val x = current.x + c[0]
             val y = current.y + c[1]
-            // Cells beyond the left edge are intentionally invisible and not drawn.
-            // Visible cells retain ordinary collision, stacking, and line-clear behavior.
-            if (y in 0 until rows && x in 0 until cols) board[y][x] = current.type + 1
+            // Keep cells above the visible top edge as hidden stack data.
+            // The left/right walls remain solid; only the top has a hidden extension.
+            if (x in 0 until cols) {
+                if (y in 0 until rows) board[y][x] = current.type + 1
+                else if (y < 0) hiddenCells[x to y] = current.type + 1
+            }
         }
-        currentCanOverflowLeft = false
         val fullRows = (0 until rows).filter { row -> board[row].all { it != 0 } }
         if (fullRows.isNotEmpty()) {
             startLineClear(fullRows)
@@ -291,6 +291,13 @@ class TetrisView(context: Context) : View(context) {
         val firstRow = rows - remaining.size
         remaining.forEachIndexed { index, data -> board[firstRow + index] = data }
         val cleared = clearingRows.size
+        // Rows above the visible field move down together with the visible stack.
+        val shiftedHidden = hiddenCells.entries.map { (pos, value) -> (pos.first to (pos.second + cleared)) to value }
+        hiddenCells.clear()
+        shiftedHidden.forEach { (pos, value) ->
+            if (pos.second < 0) hiddenCells[pos] = value
+            else if (pos.second < rows && board[pos.second][pos.first] == 0) board[pos.second][pos.first] = value
+        }
         clearingRows = IntArray(0)
         lineClearActive = false
         lineClearFlashOn = false
@@ -308,7 +315,6 @@ class TetrisView(context: Context) : View(context) {
             context.getSharedPreferences("game", Context.MODE_PRIVATE).edit().putInt("high", high).apply()
         }
         current = Piece(nextType, shapes[nextType].map { it.copyOf() }.toTypedArray())
-        currentCanOverflowLeft = false
         groundedSince = 0L
         lockDelayResets = 0
         nextType = Random.nextInt(7)
@@ -323,7 +329,7 @@ class TetrisView(context: Context) : View(context) {
         score = 0
         lines = 0
         current = piece()
-        currentCanOverflowLeft = false
+        hiddenCells.clear()
         groundedSince = 0L
         lockDelayResets = 0
         nextType = Random.nextInt(7)
