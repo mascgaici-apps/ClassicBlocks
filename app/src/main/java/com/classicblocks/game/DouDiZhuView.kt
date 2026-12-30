@@ -83,18 +83,23 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
     private fun drawHand(c:Canvas,w:Float,h:Float){
         val hand=hands[0].sortedWith(cardComparator);val areaTop=h*.69f;val areaBottom=h*.98f
         text(c,"你的手牌  ${hand.size} 张",w/2,areaTop-8*density,13*density,Color.GRAY)
-        val cardW=min(42*density,(w-24*density)/max(1,hand.size).toFloat());val cardH=min(70*density,(areaBottom-areaTop)*.75f)
-        val step=if(hand.size<=1)0f else min(cardW*.72f,(w-24*density-cardW)/(hand.size-1))
-        val total=cardW+(hand.size-1).coerceAtLeast(0)*step;val left=(w-total)/2
-        hand.forEachIndexed{i,card->
-            val lift=if(i in selected)12*density else 0f
-            val r=RectF(left+i*step,areaTop+lift,left+i*step+cardW,areaTop+lift+cardH);cardRects.add(r)
+        val rows=if(hand.size>20)2 else 1
+        val perRow=(hand.size+rows-1)/rows
+        val cardW=min(42*density,(w-24*density)/max(1,perRow).toFloat())
+        val cardH=min(if(rows==2)43*density else 70*density,(areaBottom-areaTop-8*density*(rows-1))/rows)
+        for(i in hand.indices){
+            val row=i/perRow;val col=i%perRow
+            val rowCount=min(perRow,hand.size-row*perRow)
+            val step=if(rowCount<=1)0f else min(cardW*.72f,(w-24*density-cardW)/(rowCount-1))
+            val total=cardW+(rowCount-1).coerceAtLeast(0)*step;val left=(w-total)/2
+            val lift=if(i in selected)8*density else 0f
+            val top=areaTop+row*(cardH+8*density)+lift
+            val r=RectF(left+col*step,top,left+col*step+cardW,top+cardH);cardRects.add(r)
             paint.color=if(i in selected)gray else Color.rgb(225,225,220);paint.style=Paint.Style.FILL;c.drawRoundRect(r,4*density,4*density,paint)
             paint.color=Color.DKGRAY;paint.style=Paint.Style.STROKE;paint.strokeWidth=1*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
-            val isRed=card.suit==1||card.suit==3||card.rank>=16;val ink=if(isRed)red else dark
-            text(c,card.label,r.left+4*density,r.top+15*density,if(card.rank>=16)9*density else 11*density,ink,Paint.Align.LEFT)
-            if(card.rank<16)text(c,suits[card.suit],r.left+4*density,r.top+29*density,11*density,ink,Paint.Align.LEFT)
-            text(c,if(card.rank>=16)card.label else suits[card.suit],r.centerX(),r.centerY()+5*density,14*density,ink)
+            val card=hand[i];val ink=if(card.suit==1||card.suit==3||card.rank>=16)red else dark
+            text(c,card.label,r.left+3*density,r.top+13*density,if(card.rank>=16)8*density else 10*density,ink,Paint.Align.LEFT)
+            if(card.rank<16)text(c,suits[card.suit],r.left+3*density,r.top+25*density,9*density,ink,Paint.Align.LEFT)
         }
     }
     private fun newGame(){
