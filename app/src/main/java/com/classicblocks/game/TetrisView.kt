@@ -79,7 +79,16 @@ class TetrisView(context: Context) : View(context) {
     private var dragOffsetY = 0f
     private var customControlEdit = false
     private var difficultyRects = Array(3) { RectF() }
-    private var controlsOnLeft = context.getSharedPreferences("game", Context.MODE_PRIVATE).getBoolean("controls_left", false)
+    private var controlsOnLeft = false
+    private var activeLayoutProfile = ""
+
+    // Cover and inner screens have independent geometry preferences.
+    private fun layoutProfile(): String {
+        val ratio = width.toFloat() / height.coerceAtLeast(1)
+        return if (ratio in 0.78f..1.22f) "cover" else "inner"
+    }
+    private fun layoutPrefKey(key: String) = layoutProfile() + "_" + key
+    private fun layoutPrefs() = context.getSharedPreferences("game", Context.MODE_PRIVATE)
     private var difficulty = context.getSharedPreferences("game", Context.MODE_PRIVATE).getInt("difficulty", 1).coerceIn(0, 2)
     private var boardTouchActive = false
     private var boardTouchMoved = false
@@ -375,10 +384,10 @@ class TetrisView(context: Context) : View(context) {
     }
 
     private fun controlCenter(index: Int, w: Float, h: Float, defaultX: Float, defaultY: Float): Pair<Float, Float> {
-        val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
-        val savedX = prefs.getFloat("control_x_$index", Float.NaN)
-        val x = if (index == 13 && savedX.isNaN()) prefs.getFloat("cover_board_x", defaultX) else if (savedX.isNaN()) defaultX else savedX
-        val y = prefs.getFloat("control_y_$index", defaultY)
+        val prefs = layoutPrefs()
+        val savedX = prefs.getFloat(layoutPrefKey("control_x_$index"), Float.NaN)
+        val x = if (index == 13 && savedX.isNaN()) prefs.getFloat(layoutPrefKey("cover_board_x"), defaultX) else if (savedX.isNaN()) defaultX else savedX
+        val y = prefs.getFloat(layoutPrefKey("control_y_$index"), defaultY)
         val result=Pair(w*x,h*y)
         controlCentersX[index]=result.first
         controlCentersY[index]=result.second
@@ -386,20 +395,19 @@ class TetrisView(context: Context) : View(context) {
     }
 
     private fun controlScale(index: Int): Float =
-        context.getSharedPreferences("game", Context.MODE_PRIVATE)
-            .getFloat("control_scale_$index", 1f).coerceIn(.55f, 2.2f)
+        layoutPrefs().getFloat(layoutPrefKey("control_scale_$index"), 1f).coerceIn(.55f, 2.2f)
 
     private fun saveControlScale(index: Int, scale: Float) {
-        context.getSharedPreferences("game", Context.MODE_PRIVATE).edit()
-            .putFloat("control_scale_$index", scale.coerceIn(.55f, 2.2f)).apply()
+        layoutPrefs().edit()
+            .putFloat(layoutPrefKey("control_scale_$index"), scale.coerceIn(.55f, 2.2f)).apply()
     }
 
     private fun saveControlCenter(index: Int, x: Float, y: Float) {
         val w = width.toFloat().coerceAtLeast(1f)
         val h = height.toFloat().coerceAtLeast(1f)
         val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
-        prefs.edit().putFloat("control_x_$index",(x/w).coerceIn(.05f,.95f))
-            .putFloat("control_y_$index",(y/h).coerceIn(.06f,.94f)).apply()
+        prefs.edit().putFloat(layoutPrefKey("control_x_$index"),(x/w).coerceIn(.05f,.95f))
+            .putFloat(layoutPrefKey("control_y_$index"),(y/h).coerceIn(.06f,.94f)).apply()
     }
 
     private fun setSpeedFromTouch(x: Float) {
@@ -416,6 +424,11 @@ class TetrisView(context: Context) : View(context) {
         val h = height.toFloat()
         val ratio = if (h == 0f) 0f else w / h
         val coverLayout = ratio in 0.78f..1.22f
+        val profile = if (coverLayout) "cover" else "inner"
+        if (activeLayoutProfile != profile) {
+            activeLayoutProfile = profile
+            controlsOnLeft = layoutPrefs().getBoolean(profile + "_controls_left", false)
+        }
         if (coverLayout) drawCoverLayout(canvas, w, h) else drawHandheldLayout(canvas, w, h)
         if (settingsOpen) drawSettingsPanel(canvas, w, h)
     }
@@ -924,8 +937,8 @@ class TetrisView(context: Context) : View(context) {
                         }
                         sideToggleRect.contains(event.x,event.y) -> {
                             controlsOnLeft=!controlsOnLeft
-                            val editor=context.getSharedPreferences("game",Context.MODE_PRIVATE).edit().putBoolean("controls_left",controlsOnLeft)
-                            for(i in 5..12){ editor.remove("control_x_$i"); editor.remove("control_y_$i") }
+                            val editor=layoutPrefs().edit().putBoolean(layoutPrefKey("controls_left"),controlsOnLeft)
+                            for(i in 5..12){ editor.remove(layoutPrefKey("control_x_$i")); editor.remove(layoutPrefKey("control_y_$i")) }
                             editor.apply()
                             invalidate()
                         }
@@ -935,10 +948,10 @@ class TetrisView(context: Context) : View(context) {
                             invalidate()
                         }
                         settingsRestartRect.contains(event.x,event.y) -> {
-                            val editor=context.getSharedPreferences("game",Context.MODE_PRIVATE).edit()
+                            val editor=layoutPrefs().edit()
                             for(i in 0..15){
-                                editor.remove("control_x_$i"); editor.remove("control_y_$i")
-                                editor.remove("control_scale_$i")
+                                editor.remove(layoutPrefKey("control_x_$i")); editor.remove(layoutPrefKey("control_y_$i"))
+                                editor.remove(layoutPrefKey("control_scale_$i"))
                             }
                             editor.apply()
                             invalidate()
