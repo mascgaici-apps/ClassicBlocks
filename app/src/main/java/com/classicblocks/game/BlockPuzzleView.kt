@@ -175,7 +175,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         val side = min(w, h)
         val topInfo = if (landscape) 62f * d else 78f * d
         val ratio = w / h.coerceAtLeast(1f)
-        val cover = ratio in .78f..1.22f
+        val cover = ratio in .78f..1.45f
         layoutProfile = if (cover) "cover" else "inner"
         if (cover) {
             // Cover screen: board above and pieces below, ideal for one-thumb dragging.
