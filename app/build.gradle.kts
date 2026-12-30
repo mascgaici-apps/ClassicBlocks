@@ -19,6 +19,7 @@ android {
         targetSdk = 35
         versionCode = 34
         versionName = "1.33"
+        // 1.33 includes the final Dou Dizhu seat-card layout adjustment.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
