@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 49
-        versionName = "1.48"
-        // 1.48 increases classic-mode drag thumb clearance without changing game rules.
+        versionCode = 50
+        versionName = "1.49"
+        // 1.49 unifies thumb clearance across all modes and restores explicit level objectives.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
