@@ -31,6 +31,8 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
     private var countTrackerEnabled=false; private val playedHistory=mutableListOf<PokerCard>()
     private val buttons=mutableMapOf<String,RectF>(); private val cardRects=mutableListOf<RectF>()
     private var dragAnchor=-1; private var dragLast=-1; private var dragSelecting=false
+    private var dragSelectionBefore=mutableSetOf<Int>()
+    private var dragAnchorWasSelected=false
     private val ranks= listOf("3","4","5","6","7","8","9","10","J","Q","K","A","2","小王","大王")
     private val suits=listOf("♠","♥","♣","♦")
     private val cardComparator=compareBy<PokerCard>{it.rank}.thenBy{it.suit}.thenBy{it.deck}
@@ -318,7 +320,14 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
     private fun updateDragSelection(index:Int) {
         if(index<0 || dragAnchor<0) return
         val from=min(dragAnchor,index); val to=max(dragAnchor,index)
-        for(i in from..to) selected.add(i)
+        // Rebuild from the selection state at ACTION_DOWN on every move.
+        // This makes dragging back across cards undo the range selection,
+        // instead of leaving every card touched during the gesture selected.
+        selected.clear()
+        selected.addAll(dragSelectionBefore)
+        for(i in from..to) {
+            if(dragAnchorWasSelected) selected.remove(i) else selected.add(i)
+        }
         dragLast=index
         invalidate()
     }
@@ -327,7 +336,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
         if(e.action==MotionEvent.ACTION_DOWN){
             if(phase==2 && turn==0){
                 val hit=hitCard(x,y)
-                if(hit>=0){dragAnchor=hit;dragLast=hit;dragSelecting=false;return true}
+                if(hit>=0){dragAnchor=hit;dragLast=hit;dragSelecting=false;dragSelectionBefore=selected.toMutableSet();dragAnchorWasSelected=hit in selected;return true}
             }
             return true
         }
@@ -338,7 +347,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             }
             return true
         }
-        if(e.action==MotionEvent.ACTION_CANCEL){dragAnchor=-1;dragLast=-1;dragSelecting=false;return true}
+        if(e.action==MotionEvent.ACTION_CANCEL){selected.clear();selected.addAll(dragSelectionBefore);dragAnchor=-1;dragLast=-1;dragSelecting=false;dragSelectionBefore.clear();invalidate();return true}
         if(e.action!=MotionEvent.ACTION_UP)return true
         if(dragAnchor>=0){
             val hit=hitCard(x,y)
