@@ -42,7 +42,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
  private val d=resources.displayMetrics.density
  private val buttons=mutableMapOf<String,RectF>()
- private var page=0 // 0 regions, 1 variants, 2 table, 3 result
+ private var page=0 // 0 regions, 1 variants, 2 table, 3 result, 4 missing suit
  private var region="四川"; private var rule=mahjongRules[0]
  private var regionScroll=0; private var difficulty=1
  private var downY=0f
@@ -52,6 +52,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private var discards=Array(4){mutableListOf<MTile>()}
  private var turn=0; private var drawn=false; private var selected=-1
  private var currentDiscard:MTile?=null
+ private var missingSuit=0
+ private var aiMissingSuits=IntArray(4){Random.nextInt(0,3)}
  private var message="选择地方麻将"
  private var winner=-1; private var round=0
  private val tileRects=mutableListOf<RectF>()
@@ -70,6 +72,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    0->drawRegions(c,w,h,u)
    1->drawVariants(c,w,h,u)
    2,3->drawTable(c,w,h,u)
+   4->drawMissingSuit(c,w,h,u)
   }
  }
  private fun drawRegions(c:Canvas,w:Float,h:Float,u:Float){
@@ -98,6 +101,16 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   }
   btn(c,"backRegions","返回地区",RectF(w*.08f,h*.90f,w*.44f,h*.90f+42*d))
   btn(c,"difficulty","人机：${listOf("简单","普通","困难")[difficulty]}",RectF(w*.56f,h*.90f,w*.92f,h*.90f+42*d))
+ }
+ private fun drawMissingSuit(c:Canvas,w:Float,h:Float,u:Float){
+  text(c,"四川麻将 · 定缺",w/2,h*.20f,u*.075f)
+  text(c,"选择本局要打缺的一门花色",w/2,h*.30f,u*.032f,Color.GRAY)
+  val names=listOf("万子","筒子","条子")
+  names.forEachIndexed{i,n->
+   val top=h*.40f+i*h*.13f
+   btn(c,"missing:$i",n,RectF(w*.18f,top,w*.82f,top+52*d),missingSuit==i)
+  }
+  text(c,"定缺后，必须优先打出所选花色，直到手中没有该花色。",w/2,h*.84f,u*.023f,Color.GRAY)
  }
  private fun drawTable(c:Canvas,w:Float,h:Float,u:Float){
   text(c,rule.name,w/2,h*.055f,u*.05f)
