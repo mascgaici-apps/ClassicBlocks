@@ -59,6 +59,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private val openMelds=Array(4){mutableListOf<List<MTile>>()}
  private var pendingClaimTile:MTile?=null
  private var pendingClaimSeat=-1
+ private var pendingRonSeats=mutableListOf<Int>()
  private var message="选择地方麻将"
  private var winner=-1; private var round=0
  private val tileRects=mutableListOf<RectF>()
@@ -276,7 +277,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   }
  }
  private fun startGame(){
-  wall.clear()
+  pendingRonSeats.clear();wonSeats.clear();wall.clear()
   for(s in 0..3){val maxV=if(s==3)7 else 9;if(s<3||rule.honors)for(v in 1..maxV)repeat(4){wall.add(MTile(s,v))}}
   wall.shuffle();hands=Array(4){mutableListOf()};discards=Array(4){mutableListOf()};openMelds.forEach{it.clear()};pendingClaimTile=null;pendingClaimSeat=-1
   repeat(13){for(seat in 0..3)hands[seat].add(wall.removeAt(wall.lastIndex))}
@@ -342,19 +343,20 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private fun resolveDiscardClaims(discarder:Int,tile:MTile){
   // Win claims are checked before any lower-priority meld claim.
   val order=(1..3).map{(discarder+it)%4}.filter{it !in wonSeats}
-  val ronSeat=order.firstOrNull{canRon(tile,it)}
-  if(ronSeat!=null){
-   if(ronSeat==0){
-    turn=0;message="电脑打出 ${tile.label()} · 你可以胡牌或过";invalidate();return
-   }
+  val ronSeats=order.filter{canRon(tile,it)}
+  if(ronSeats.isNotEmpty()){
    if(rule.blood){
-    wonSeats.add(ronSeat)
-    message="电脑${ronSeat}号位放铳，胡牌"
-    if(wonSeats.size>=3){winner=ronSeat;page=3;invalidate();return}
-    pendingClaimTile=null;pendingClaimSeat=-1
-    turn=nextActiveSeat(discarder);invalidate()
+    pendingRonSeats=ronSeats.filter{it!=0}.toMutableList()
+    if(0 in ronSeats){
+     turn=0;message="电脑打出 ${tile.label()} · 多家可胡，你可以胡牌或过";invalidate();return
+    }
+    wonSeats.addAll(ronSeats);winner=ronSeats.last()
+    if(wonSeats.size>=3){page=3;message="血战结束，三家已胡牌";invalidate();return}
+    pendingClaimTile=null;pendingClaimSeat=-1;pendingRonSeats.clear()
+    turn=nextActiveSeat(discarder);drawn=false;message="电脑放铳，血战继续";invalidate()
     postDelayed({if(turn==0)humanDraw() else aiTurn()},400);return
    }
+   val ronSeat=ronSeats.first()
    winner=ronSeat;page=3;message="电脑${ronSeat}号位胡牌";invalidate();return
   }
   // Exposed kong and pong take precedence over chi; nearest eligible seat wins.
@@ -486,11 +488,11 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    action=="difficulty"->{difficulty=(difficulty+1)%3}
    action=="backRegions"->page=0
    action=="exit"||action=="exitTable"->onExit()
-   action=="claimWin"->{val t=pendingClaimTile;if(t!=null&&turn==0&&canRon(t,0)){winner=0;page=3;message="你胡牌了！";pendingClaimTile=null;pendingClaimSeat=-1}else message="当前不能胡牌"}
+   action=="claimWin"->{val t=pendingClaimTile;val source=pendingClaimSeat;if(t!=null&&turn==0&&canRon(t,0)){if(rule.blood){wonSeats.addAll(pendingRonSeats);wonSeats.add(0);winner=0;pendingClaimTile=null;pendingClaimSeat=-1;pendingRonSeats.clear();if(wonSeats.size>=3){page=3;message="血战结束，三家已胡牌"}else{turn=if(source in 0..3)nextActiveSeat(source) else nextActiveSeat(0);drawn=false;message="你胡牌了，血战继续";postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}}else{winner=0;page=3;message="你胡牌了！";pendingClaimTile=null;pendingClaimSeat=-1}}else message="当前不能胡牌"}
    action=="claimKong"->{val t=pendingClaimTile;val source=pendingClaimSeat;if(t!=null&&turn==0&&canKong(t)){repeat(3){val i=hands[0].indexOfFirst{it.code==t.code};if(i>=0)hands[0].removeAt(i)};if(source in 0..3&&discards[source].isNotEmpty())discards[source].removeAt(discards[source].lastIndex);openMelds[0].add(listOf(t,t,t,t));pendingClaimTile=null;pendingClaimSeat=-1;if(!drawFor(0)){page=3;winner=-1;message="流局"}else{drawn=true;sortHand(0);selected=hands[0].lastIndex;message="杠牌成功，已补牌，请打出一张牌"}}else message="当前不能杠"}
    action=="claimPong"->{val t=pendingClaimTile;val source=pendingClaimSeat;if(t!=null&&turn==0&&canPong(t)){repeat(2){val i=hands[0].indexOfFirst{it.code==t.code};if(i>=0)hands[0].removeAt(i)};if(source in 0..3&&discards[source].isNotEmpty())discards[source].removeAt(discards[source].lastIndex);openMelds[0].add(listOf(t,t,t));pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="碰牌成功，请打出一张牌"}else message="当前不能碰"}
    action=="claimChi"->{val t=pendingClaimTile;val source=pendingClaimSeat;val opts=if(t!=null)chiOptions(t) else emptyList();if(t!=null&&opts.isNotEmpty()){val pair=opts.first();pair.forEach{v->val i=hands[0].indexOfFirst{it.code==v.code};if(i>=0)hands[0].removeAt(i)};if(source in 0..3&&discards[source].isNotEmpty())discards[source].removeAt(discards[source].lastIndex);openMelds[0].add(listOf(t)+pair);pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="吃牌成功，请打出一张牌"}else message="当前不能吃"}
-   action=="passClaim"->{val source=pendingClaimSeat;pendingClaimTile=null;pendingClaimSeat=-1;turn=if(source in 0..3)nextActiveSeat(source) else turn;message="已过牌";postDelayed({if(turn==0)humanDraw() else aiTurn()},300)}
+   action=="passClaim"->{val source=pendingClaimSeat;if(rule.blood&&pendingRonSeats.isNotEmpty()){wonSeats.addAll(pendingRonSeats);winner=pendingRonSeats.last();pendingRonSeats.clear()}pendingClaimTile=null;pendingClaimSeat=-1;if(rule.blood&&wonSeats.size>=3){page=3;message="血战结束，三家已胡牌"}else{turn=if(source in 0..3)nextActiveSeat(source) else turn;drawn=false;message="已过牌，血战继续";postDelayed({if(turn==0)humanDraw() else aiTurn()},300)}}
    action=="draw"->{if(turn==0&&!drawn&&pendingClaimTile==null){if(wall.isEmpty()){page=3;winner=-1;message="流局"}else humanDraw()}else message="现在不能摸牌"}
    action=="discard"->{if(turn==0&&drawn&&selected>=0)discard(0,selected)else message="请先摸牌并选择要打出的牌"}
    action=="win"->{if(turn==0&&drawn&&isWin(hands[0],0)){if(rule.blood){wonSeats.add(0);message="你自摸胡牌！";if(wonSeats.size>=3){winner=0;page=3}else{turn=nextActiveSeat(0);drawn=false;postDelayed({if(turn==0)humanDraw() else aiTurn()},450)}}else{winner=0;page=3;message="自摸胡牌！"}}else message="当前手牌还不能胡牌"}
