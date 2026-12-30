@@ -479,7 +479,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                     val bottomCells = piece.cells.filter { it.first == lowestRow }
                     val gripCell = bottomCells.minBy { kotlin.math.abs(it.second + 0.5f - cols / 2f) }
                     dragAnchorX = (gripCell.second + 0.5f) / cols.toFloat()
-                    // Keep the finger well below the floating piece: reserve four full block-heights\n                    // between the finger contact point and the piece's lowest edge.\n                    // updateLandingPreview() uses this same anchor, so the ghost and drop stay aligned.\n                    dragAnchorY = (gripCell.first + 5f) / rows.toFloat()
+                    // Keep a three-cell gap from the lowest block to the finger.\n                    // The same anchor drives the floating piece and landing preview.\n                    dragAnchorY = (gripCell.first + 4f) / rows.toFloat()
                     dragging=true
                     updateLandingPreview(event.x,event.y)
                     postInvalidateOnAnimation()
