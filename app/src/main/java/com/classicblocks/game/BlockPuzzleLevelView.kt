@@ -32,32 +32,45 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     private var dragging = false
     private var dragX = 0f
     private var dragY = 0f
+    private var dragAnchorX = 0.5f
+    private var dragAnchorY = 1f
     private var preview: Pair<Int, Int>? = null
     private var cell = 0f
     private val boardRect = RectF()
     private val d = resources.displayMetrics.density
-    private val easyShapes = listOf(
-        listOf(0 to 0), listOf(0 to 0, 0 to 1), listOf(0 to 0, 0 to 1, 0 to 2),
-        listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1),
+    // Simple stages contain only straight bars and solid rectangles/squares.
+    private val simpleShapes = listOf(
+        listOf(0 to 0), listOf(0 to 0, 0 to 1),
+        listOf(0 to 0, 0 to 1, 0 to 2),
+        listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3),
+        listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0),
+        listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1),
+        (0..1).flatMap { r -> (0..2).map { c -> r to c } },
+        (0..2).flatMap { r -> (0..1).map { c -> r to c } },
+        (0..2).flatMap { r -> (0..2).map { c -> r to c } }
+    )
+    private val normalShapes = simpleShapes + listOf(
+        listOf(0 to 0, 1 to 0, 1 to 1),
         listOf(0 to 0, 0 to 1, 0 to 2, 1 to 0),
-        listOf(0 to 0, 1 to 0, 2 to 0), listOf(0 to 0, 1 to 0, 1 to 1)
+        listOf(0 to 1, 1 to 0, 1 to 1, 1 to 2),
+        listOf(0 to 0, 1 to 0, 2 to 0, 2 to 1),
+        listOf(0 to 0, 0 to 1, 1 to 1, 1 to 2),
+        listOf(0 to 1, 1 to 1, 2 to 0, 2 to 1)
     )
-    private val mediumShapes = easyShapes + listOf(
-        listOf(0 to 1, 1 to 0, 1 to 1, 1 to 2), listOf(0 to 0, 1 to 0, 2 to 0, 2 to 1),
-        listOf(0 to 0, 0 to 1, 1 to 1, 1 to 2), listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0)
-    )
-    private val hardShapes = mediumShapes + listOf(
+    private val hardShapes = normalShapes + listOf(
         listOf(0 to 1, 1 to 0, 1 to 1, 2 to 1, 2 to 2),
         listOf(0 to 0, 0 to 1, 0 to 2, 1 to 1, 2 to 1),
         listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0, 3 to 1),
-        listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3, 1 to 0, 1 to 1)
+        listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3, 1 to 0, 1 to 1),
+        listOf(0 to 0, 1 to 0, 1 to 1, 2 to 1, 2 to 2, 3 to 2),
+        listOf(0 to 0, 0 to 1, 1 to 1, 2 to 1, 2 to 2, 2 to 3)
     )
 
     init { isClickable = true; loadLevel() }
 
     private fun shapesForLevel() = when {
-        level <= 10 -> easyShapes
-        level <= 25 -> mediumShapes
+        level <= 10 -> simpleShapes
+        level <= 25 -> normalShapes
         else -> hardShapes
     }
 
@@ -121,8 +134,8 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     private fun layout() {
         val w = width.toFloat(); val h = height.toFloat()
         val cover = w / h.coerceAtLeast(1f) in .78f..1.45f
-        val maxBoardHeight = if (cover) h * .57f else h * .48f
-        cell = min((w - 22f*d)/10f, maxBoardHeight/10f).coerceAtLeast(5f*d)
+        val maxBoardHeight = if (cover) h * .62f else h * .52f
+        cell = min((w - 12f*d)/10f, maxBoardHeight/10f).coerceAtLeast(5f*d)
         val size = cell*10f
         val top = if (cover) h*.14f else h*.19f
         boardRect.set((w-size)/2f,top,(w+size)/2f,top+size)
@@ -167,8 +180,8 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
                     boardRect.left+(origin.second+col+1)*cell-2f*d,boardRect.top+(origin.first+r+1)*cell-2f*d))
             }
             if(p!=null) {
-                val (rows,cols)=dims(p);val unit=min(cell*.72f,25f*d)
-                val left=dragX-cols*unit*.5f;val top=dragY-rows*unit
+                val (rows,cols)=dims(p);val unit=min(cell*.96f,34f*d)
+                val left=dragX-cols*unit*dragAnchorX;val top=dragY-rows*unit*dragAnchorY
                 p.cells.forEach { (r,col)->drawBlock(c,RectF(left+col*unit,top+r*unit,left+(col+1)*unit,top+(r+1)*unit)) }
             }
         }
@@ -194,7 +207,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         paint.style=Paint.Style.FILL
     }
     private fun drawPiece(c:Canvas,p:Piece,box:RectF) {
-        val (rows,cols)=dims(p);val unit=min(min(box.width()/(cols+1f),box.height()/(rows+1f)),25f*d)
+        val (rows,cols)=dims(p);val unit=min(min(box.width()/(cols+1f),box.height()/(rows+1f)),18f*d)
         val left=box.centerX()-cols*unit/2f;val top=box.centerY()-rows*unit/2f
         p.cells.forEach{(r,col)->drawBlock(c,RectF(left+col*unit,top+r*unit,left+(col+1)*unit,top+(r+1)*unit))}
     }
@@ -208,9 +221,14 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     }
     private fun updatePreview(x:Float,y:Float) {
         val p=pieces.getOrNull(selected)
-        if(p==null||!boardRect.contains(x,y)){preview=null;return}
-        val row=floor((y-boardRect.top)/cell).toInt().coerceIn(0,9)
-        val col=floor((x-boardRect.left)/cell).toInt().coerceIn(0,9)
+        if(p==null){preview=null;return}
+        val (rows,cols)=dims(p)
+        val dragUnit=min(cell*.96f,34f*d)
+        val centerX=x+(0.5f-dragAnchorX)*cols*dragUnit
+        val centerY=y+(0.5f-dragAnchorY)*rows*dragUnit
+        if(!boardRect.contains(centerX,centerY)){preview=null;return}
+        val row=floor((centerY-boardRect.top)/cell).toInt().coerceIn(0,9)
+        val col=floor((centerX-boardRect.left)/cell).toInt().coerceIn(0,9)
         val at=origin(p,row,col);preview=if(fits(p,at.first,at.second))at else null
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
@@ -220,7 +238,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
                 if(restart.contains(e.x,e.y)){loadLevel();return true}
                 if(collected>=target&&next.contains(e.x,e.y)){if(level<50){level++;loadLevel()}else onHome();return true}
                 if(collected>=target||!anyMove())return true
-                dragX=e.x;dragY=e.y;selected=-1
+                dragX=e.x;dragY=e.y;selected=-1;dragAnchorX=.5f;dragAnchorY=1f
                 for(i in 0..2) if(tray[i].contains(e.x,e.y)&&pieces[i]!=null){selected=i;dragging=true;updatePreview(e.x,e.y);invalidate();return true}
                 return true
             }
