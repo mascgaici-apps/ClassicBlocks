@@ -168,7 +168,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private fun isWin(hand:List<MTile>):Boolean{
   if(hand.size%3!=2)return false
   val counts=IntArray(40);hand.forEach{counts[it.code]++}
-  if(rule.sevenPairs&&hand.size==14&&counts.filter{it>0}.sum()==7&&counts.all{it==0||it==2||it==4})return true
+  if(rule.sevenPairs&&hand.size==14&&counts.sumOf{it/2}==7&&counts.all{it==0||it==2||it==4})return true
   fun meld(a:IntArray):Boolean{
    val i=(1 until a.size).firstOrNull{a[it]>0}?:return true
    if(a[i]>=3){a[i]-=3;if(meld(a))return true;a[i]+=3}
@@ -182,7 +182,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private fun discard(seat:Int,index:Int){
   sortHand(seat);if(index !in hands[seat].indices)return
   val tile=hands[seat].removeAt(index);discards[seat].add(tile);currentDiscard=tile
-  if(isWin(hands[seat])){winner=seat;page=3;message="胡牌";invalidate();return}
+  if(isWin(hands[seat]+tile)){winner=seat;page=3;message="点炮胡牌";invalidate();return}
   turn=(seat+1)%4;drawn=false
   if(seat==0){message="你打出 ${tile.label()}";invalidate();postDelayed({aiTurn()},450)}else{message="电脑打出 ${tile.label()}";invalidate();postDelayed({humanDraw()},400)}
  }
@@ -195,6 +195,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   if(page!=2||turn==0)return
   if(!drawFor(turn)){page=3;winner=-1;message="流局";invalidate();return}
   val h=hands[turn];sortHand(turn)
+  if(isWin(h)){winner=turn;page=3;message="电脑自摸胡牌";invalidate();return}
   // AI keeps pairs and sequences when possible; difficulty changes discard randomness.
   val counts=h.groupingBy{it.code}.eachCount()
   val scored=h.indices.map{idx->
