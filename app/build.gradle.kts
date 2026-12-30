@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 42
-        versionName = "1.41"
-        // 1.41 adds block-puzzle difficulty selection and symbol-collection campaign.
+        versionCode = 43
+        versionName = "1.42"
+        // 1.42 corrects piece-shape difficulty tiers and drag/landing preview sizing.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
