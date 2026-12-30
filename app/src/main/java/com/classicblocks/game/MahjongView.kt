@@ -37,7 +37,8 @@ private val mahjongRules=listOf(
  MahjongRule("chongqing","重庆","重庆麻将","血战玩法",false,false,true,false,false,"重庆常见血战玩法配置")
 )
 
-// Regional Mahjong module entry point; wired into the main game selector.\n// 1.65: compact traditional tile faces, a framed turn prompt, and conditional human chi/pong actions.
+// Regional Mahjong module entry point; wired into the main game selector.
+// 1.65: compact traditional tile faces, a framed turn prompt, and conditional human chi/pong actions.
 class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
  private val d=resources.displayMetrics.density
@@ -128,7 +129,10 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   // Central discard area
   val cx=w/2;val cy=h*.42f
   p.color=Color.rgb(22,22,22);p.style=Paint.Style.STROKE;p.strokeWidth=1.2f*d;c.drawRoundRect(RectF(w*.27f,h*.25f,w*.73f,h*.59f),10*d,10*d,p);p.style=Paint.Style.FILL
-  // Compact status strip sits immediately above the player hand.\n  p.style=Paint.Style.FILL;p.color=Color.rgb(25,25,25);c.drawRoundRect(RectF(w*.12f,h*.625f,w*.88f,h*.665f),6*d,6*d,p)\n  p.style=Paint.Style.STROKE;p.strokeWidth=.8f*d;p.color=Color.DKGRAY;c.drawRoundRect(RectF(w*.12f,h*.625f,w*.88f,h*.665f),6*d,6*d,p);p.style=Paint.Style.FILL\n  text(c,message,cx,h*.651f,u*.022f,Color.LTGRAY)
+  // Compact status strip sits immediately above the player hand.
+  p.style=Paint.Style.FILL;p.color=Color.rgb(25,25,25);c.drawRoundRect(RectF(w*.12f,h*.625f,w*.88f,h*.665f),6*d,6*d,p)
+  p.style=Paint.Style.STROKE;p.strokeWidth=.8f*d;p.color=Color.DKGRAY;c.drawRoundRect(RectF(w*.12f,h*.625f,w*.88f,h*.665f),6*d,6*d,p);p.style=Paint.Style.FILL
+  text(c,message,cx,h*.651f,u*.022f,Color.LTGRAY)
   discards.forEachIndexed{seat,list->
    val recent=list.takeLast(8)
    recent.forEachIndexed{i,t->
@@ -270,20 +274,41 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private fun isWin(hand:List<MTile>,seat:Int=0):Boolean{
   val requiredSuit=if(seat==0)missingSuit else aiMissingSuits[seat]
   if(rule.blood && hand.any{it.suit==requiredSuit})return false
-  if(hand.size%3!=2 || openMelds[seat].size>4)return false
+  val openCount=openMelds[seat].size
+  if(hand.size%3!=2 || openCount>4)return false
   val counts=IntArray(40);hand.forEach{counts[it.code]++}
-  if(rule.sevenPairs&&hand.size==14&&counts.sumOf{it/2}==7&&counts.all{it==0||it==2||it==4})return true
-  fun meld(a:IntArray):Boolean{
-   val i=(1 until a.size).firstOrNull{a[it]>0}?:return true
+  if(openCount==0 && rule.sevenPairs && hand.size==14 && counts.sumOf{it/2}==7 && counts.all{it==0||it==2||it==4})return true
+  fun meld(a:IntArray,needed:Int):Boolean{
+   val i=(1 until a.size).firstOrNull{a[it]>0}?:return needed==0
+   if(needed<=0)return false
    if(a[i]>=3){a[i]-=3;if(meld(a,needed-1))return true;a[i]+=3}
    val suit=i/10;val v=i%10
-   if(suit<3&&v<=7&&a[i+1]>0&&a[i+2]>0){a[i]--;a[i+1]--;a[i+2]--;if(meld(a))return true;a[i]++;a[i+1]++;a[i+2]++}
+   if(suit<3&&v<=7&&a[i+1]>0&&a[i+2]>0){
+    a[i]--;a[i+1]--;a[i+2]--
+    if(meld(a,needed-1))return true
+    a[i]++;a[i+1]++;a[i+2]++
+   }
    return false
   }
-  for(i in counts.indices)if(counts[i]>=2){counts[i]-=2;if(meld(counts,4-openMelds[seat].size))return true;counts[i]+=2}
+  for(i in counts.indices)if(counts[i]>=2){
+   counts[i]-=2
+   if(meld(counts,4-openCount))return true
+   counts[i]+=2
+  }
   return false
  }
- private fun canPong(tile:MTile):Boolean=hands[0].count{it.code==tile.code}>=2\n private fun chiOptions(tile:MTile):List<List<MTile>>{\n  if(tile.suit>=3 || pendingClaimSeat!=3)return emptyList()\n  val values=hands[0].filter{it.suit==tile.suit}.map{it.value}.toSet();val out=mutableListOf<List<MTile>>()\n  for(start in (tile.value-2).coerceAtLeast(1)..tile.value.coerceAtMost(7)){\n   val pair=(start..start+2).filter{it!=tile.value};if(pair.all{it in values})out.add(pair.map{v->MTile(tile.suit,v)})\n  };return out\n }\n private fun discard(seat:Int,index:Int){
+ private fun canPong(tile:MTile):Boolean=hands[0].count{it.code==tile.code}>=2
+ private fun chiOptions(tile:MTile):List<List<MTile>>{
+  if(tile.suit>=3||pendingClaimSeat!=3)return emptyList()
+  val values=hands[0].filter{it.suit==tile.suit}.map{it.value}.toSet()
+  val out=mutableListOf<List<MTile>>()
+  for(start in (tile.value-2).coerceAtLeast(1)..tile.value.coerceAtMost(7)){
+   val pair=(start..start+2).filter{it!=tile.value}
+   if(pair.all{it in values})out.add(pair.map{v->MTile(tile.suit,v)})
+  }
+  return out
+ }
+ private fun discard(seat:Int,index:Int){
   sortHand(seat);if(index !in hands[seat].indices)return
   val tile=hands[seat].removeAt(index)
   val requiredSuit=if(seat==0)missingSuit else aiMissingSuits[seat]
@@ -339,7 +364,10 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    action=="difficulty"->{difficulty=(difficulty+1)%3}
    action=="backRegions"->page=0
    action=="exit"||action=="exitTable"->onExit()
-   action=="claimPong"->{val t=pendingClaimTile;if(t!=null&&turn==0&&canPong(t)){repeat(2){val i=hands[0].indexOfFirst{it.code==t.code};if(i>=0)hands[0].removeAt(i)};openMelds[0].add(listOf(t,t,t));pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="碰牌成功，请打出一张牌"}else message="当前不能碰"}\n   action=="claimChi"->{val t=pendingClaimTile;val opts=if(t!=null)chiOptions(t) else emptyList();if(t!=null&&opts.isNotEmpty()){val pair=opts.first();pair.forEach{v->val i=hands[0].indexOfFirst{it.code==v.code};if(i>=0)hands[0].removeAt(i)};openMelds[0].add(listOf(t)+pair);pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="吃牌成功，请打出一张牌"}else message="当前不能吃"}\n   action=="passClaim"->{pendingClaimTile=null;pendingClaimSeat=-1;message="已过牌";postDelayed({if(turn==0)humanDraw()},300)}\n   action=="draw"->{if(turn==0&&!drawn&&pendingClaimTile==null){if(wall.isEmpty()){page=3;winner=-1;message="流局"}else humanDraw()}else message="现在不能摸牌"}
+   action=="claimPong"->{val t=pendingClaimTile;if(t!=null&&turn==0&&canPong(t)){repeat(2){val i=hands[0].indexOfFirst{it.code==t.code};if(i>=0)hands[0].removeAt(i)};openMelds[0].add(listOf(t,t,t));pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="碰牌成功，请打出一张牌"}else message="当前不能碰"}
+   action=="claimChi"->{val t=pendingClaimTile;val opts=if(t!=null)chiOptions(t) else emptyList();if(t!=null&&opts.isNotEmpty()){val pair=opts.first();pair.forEach{v->val i=hands[0].indexOfFirst{it.code==v.code};if(i>=0)hands[0].removeAt(i)};openMelds[0].add(listOf(t)+pair);pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;sortHand(0);selected=hands[0].lastIndex;message="吃牌成功，请打出一张牌"}else message="当前不能吃"}
+   action=="passClaim"->{pendingClaimTile=null;pendingClaimSeat=-1;message="已过牌";postDelayed({if(turn==0)humanDraw()},300)}
+   action=="draw"->{if(turn==0&&!drawn&&pendingClaimTile==null){if(wall.isEmpty()){page=3;winner=-1;message="流局"}else humanDraw()}else message="现在不能摸牌"}
    action=="discard"->{if(turn==0&&drawn&&selected>=0)discard(0,selected)else message="请先摸牌并选择要打出的牌"}
    action=="win"->{if(turn==0&&drawn&&isWin(hands[0],0)){if(rule.blood){wonSeats.add(0);message="你自摸胡牌！";if(wonSeats.size>=3){winner=0;page=3}else{turn=nextActiveSeat(0);drawn=false;postDelayed({if(turn==0)humanDraw() else aiTurn()},450)}}else{winner=0;page=3;message="自摸胡牌！"}}else message="当前手牌还不能胡牌"}
    action=="again"->startGame()
