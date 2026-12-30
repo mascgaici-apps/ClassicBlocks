@@ -97,6 +97,9 @@ class TetrisView(context: Context) : View(context) {
     private var boardDragRect = RectF()
     private var downHeld = false
     private var heldHorizontal = 0
+    // Set only when the player holds LEFT and deliberately pushes a piece past the left wall.
+    // Out-of-board cells remain invisible; in-board cells still collide and lock normally.
+    private var currentCanOverflowLeft = false
     private var horizontalPressedAt = 0L
     private var horizontalRepeatedAt = 0L
     // Brief grounded grace period: allow a final lateral adjustment before locking.
@@ -189,7 +192,8 @@ class TetrisView(context: Context) : View(context) {
         cells.all { c ->
             val x = p.x + c[0] + dx
             val y = p.y + c[1] + dy
-            x in 0 until cols && y < rows && (y < 0 || board[y][x] == 0)
+            (x in 0 until cols || (currentCanOverflowLeft && x < 0)) && y < rows &&
+                (x < 0 || y < 0 || board[y][x] == 0)
         }
 
     private fun move(dx: Int, dy: Int): Boolean {
@@ -200,6 +204,7 @@ class TetrisView(context: Context) : View(context) {
     }
 
     private fun moveSideways(dx: Int): Boolean {
+        if (dx < 0 && heldHorizontal == -1) currentCanOverflowLeft = true
         if (!move(dx, 0)) return false
         // A successful adjustment while grounded briefly renews the lock window,
         // with a cap so a player cannot stall a piece forever against a ledge.
@@ -256,8 +261,11 @@ class TetrisView(context: Context) : View(context) {
         current.cells.forEach { c ->
             val x = current.x + c[0]
             val y = current.y + c[1]
+            // Cells beyond the left edge are intentionally invisible and not drawn.
+            // Visible cells retain ordinary collision, stacking, and line-clear behavior.
             if (y in 0 until rows && x in 0 until cols) board[y][x] = current.type + 1
         }
+        currentCanOverflowLeft = false
         val fullRows = (0 until rows).filter { row -> board[row].all { it != 0 } }
         if (fullRows.isNotEmpty()) {
             startLineClear(fullRows)
@@ -300,6 +308,7 @@ class TetrisView(context: Context) : View(context) {
             context.getSharedPreferences("game", Context.MODE_PRIVATE).edit().putInt("high", high).apply()
         }
         current = Piece(nextType, shapes[nextType].map { it.copyOf() }.toTypedArray())
+        currentCanOverflowLeft = false
         groundedSince = 0L
         lockDelayResets = 0
         nextType = Random.nextInt(7)
@@ -314,6 +323,7 @@ class TetrisView(context: Context) : View(context) {
         score = 0
         lines = 0
         current = piece()
+        currentCanOverflowLeft = false
         groundedSince = 0L
         lockDelayResets = 0
         nextType = Random.nextInt(7)
