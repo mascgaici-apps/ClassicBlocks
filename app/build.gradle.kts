@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 57
-        versionName = "1.56"
-        // 1.56 adds subtle release inertia to the game selection list.
+        versionCode = 58
+        versionName = "1.57"
+        // 1.57 adds a short Tetris landing adjustment window and preserves held direction across piece spawns.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
