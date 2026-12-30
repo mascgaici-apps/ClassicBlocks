@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 70
-        versionName = "1.69"
-        // 1.69 fixes AI post-claim draw state and adds AI chi, concealed kong and added kong.
+        versionCode = 71
+        versionName = "1.70"
+        // 1.70 fixes human chi eligibility and prevents automatic human pong/kong claims.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
