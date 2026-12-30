@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 76
-        versionName = "1.75"
-        // 1.75 adds a session score ledger, kong transfers, and result settlement display.
+        versionCode = 77
+        versionName = "1.76"
+        // 1.76 fixes blood-battle win, rob-kong, and score settlement paths; exposes transfer details.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
