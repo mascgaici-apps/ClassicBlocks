@@ -567,7 +567,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    lastDrawWasKong=true;drawn=true;selfDrawEligible=true;sortHand(seat);message="电脑暗杠并补牌";invalidate();postDelayed({aiTurn()},300);return
   }
   // Upgrade an exposed pong to a kong when the fourth tile is drawn.
-  val exposedPong=openMelds[seat].indexOfFirst{meld->meld.size==3&&h.any{it.code==meld.first().code}}
+  val exposedPong=openMelds[seat].indexOfFirst{meld->meld.size==3&&canClaimSuit(meld.first(),seat)&&h.any{it.code==meld.first().code}}
   if(exposedPong>=0){
    val meld=openMelds[seat][exposedPong];val code=meld.first().code
    val tile=h.first{it.code==code}
