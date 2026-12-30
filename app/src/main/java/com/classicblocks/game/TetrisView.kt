@@ -385,9 +385,11 @@ class TetrisView(context: Context) : View(context) {
 
     private fun controlCenter(index: Int, w: Float, h: Float, defaultX: Float, defaultY: Float): Pair<Float, Float> {
         val prefs = layoutPrefs()
-        val savedX = prefs.getFloat(layoutPrefKey("control_x_$index"), Float.NaN)
+        val legacyX = if (layoutProfile() == "inner") prefs.getFloat("control_x_$index", Float.NaN) else Float.NaN
+        val savedX = prefs.getFloat(layoutPrefKey("control_x_$index"), legacyX)
         val x = if (index == 13 && savedX.isNaN()) prefs.getFloat(layoutPrefKey("cover_board_x"), defaultX) else if (savedX.isNaN()) defaultX else savedX
-        val y = prefs.getFloat(layoutPrefKey("control_y_$index"), defaultY)
+        val legacyY = if (layoutProfile() == "inner") prefs.getFloat("control_y_$index", defaultY) else defaultY
+        val y = prefs.getFloat(layoutPrefKey("control_y_$index"), legacyY)
         val result=Pair(w*x,h*y)
         controlCentersX[index]=result.first
         controlCentersY[index]=result.second
@@ -395,7 +397,8 @@ class TetrisView(context: Context) : View(context) {
     }
 
     private fun controlScale(index: Int): Float =
-        layoutPrefs().getFloat(layoutPrefKey("control_scale_$index"), 1f).coerceIn(.55f, 2.2f)
+        layoutPrefs().getFloat(layoutPrefKey("control_scale_$index"),
+            if (layoutProfile() == "inner") layoutPrefs().getFloat("control_scale_$index",1f) else 1f).coerceIn(.55f, 2.2f)
 
     private fun saveControlScale(index: Int, scale: Float) {
         layoutPrefs().edit()
@@ -427,7 +430,8 @@ class TetrisView(context: Context) : View(context) {
         val profile = if (coverLayout) "cover" else "inner"
         if (activeLayoutProfile != profile) {
             activeLayoutProfile = profile
-            controlsOnLeft = layoutPrefs().getBoolean(profile + "_controls_left", false)
+            controlsOnLeft = layoutPrefs().getBoolean(profile + "_controls_left",
+                if (profile == "inner") layoutPrefs().getBoolean("controls_left",false) else false)
         }
         if (coverLayout) drawCoverLayout(canvas, w, h) else drawHandheldLayout(canvas, w, h)
         if (settingsOpen) drawSettingsPanel(canvas, w, h)
