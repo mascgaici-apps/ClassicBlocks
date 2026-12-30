@@ -111,13 +111,16 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         invalidate()
     }
 
+    // Difficulty is based on piece geometry, never on changing the 10x10 board.
+    private val simpleShapeIndexes = listOf(0, 1, 2, 4, 5, 6, 18, 19, 20)
+    private val normalShapeIndexes = simpleShapeIndexes + listOf(3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)
     private fun randomPiece(): Piece {
-        val available = when (difficulty) {
-            "easy" -> shapes.take(8) + shapes.drop(18) // small shapes plus 2x3, 3x2 and 3x3 blocks
-            "hard" -> shapes
-            else -> shapes.take(15) + shapes.drop(18)
+        val indexes = when (difficulty) {
+            "easy" -> simpleShapeIndexes
+            "hard" -> shapes.indices.toList()
+            else -> normalShapeIndexes
         }
-        return Piece(available[Random.nextInt(available.size)])
+        return Piece(shapes[indexes[Random.nextInt(indexes.size)]])
     }
 
     private fun levelTarget() = 2 + (currentLevel - 1) / 5
@@ -191,7 +194,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         if (cover) {
             // Cover screen: board above and pieces below, ideal for one-thumb dragging.
             // Slightly enlarge the cover board so the landing preview is easier to read.
-            cell = (min((w - 24f*d)/10f, (h*.61f)/10f) * prefs.getFloat("cover_board_scale",1f).coerceIn(.72f,1.35f)).coerceAtLeast(6f*d)
+            cell = (min((w - 14f*d)/10f, (h*.64f)/10f) * prefs.getFloat("cover_board_scale",1f).coerceIn(.72f,1.35f)).coerceAtLeast(6f*d)
             val defaultLeft = (w-cell*10f)/2f
             val defaultTop = h*.055f
             val boardCx = prefs.getFloat("cover_board_x",.5f)*w
@@ -212,7 +215,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             restartRect.set(w*.54f,h*.925f,w*.84f,h*.975f)
             continueRect.set(w*.2f,h*.875f,w*.8f,h*.92f)
         } else if (landscape) {
-            cell = min((h - 42f * d) / 10f, (w * .59f) / 10f).coerceAtLeast(8f * d)
+            cell = min((h - 42f * d) / 10f, (w * .63f) / 10f).coerceAtLeast(8f * d)
             val size = cell * 10f
             boardRect = RectF(18f * d, (h - size) / 2f + 8f * d, 18f * d + size, (h - size) / 2f + 8f * d + size)
             val trayX = boardRect.right + 22f * d
@@ -223,7 +226,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             restartRect.set(trayX + trayW * .54f, h - 42f * d, trayX + trayW, h - 8f * d)
             continueRect.set(trayX, h - 82f * d, trayX + trayW, h - 48f * d)
         } else {
-            cell = min((w - 24f * d) / 10f, (h * .43f) / 10f).coerceAtLeast(8f * d)
+            cell = min((w - 14f * d) / 10f, (h * .46f) / 10f).coerceAtLeast(8f * d)
             val size = cell * 10f
             // Keep the playfield around the vertical center on the inner portrait display.
             val boardTop = ((h - size) / 2f - 8f * d).coerceAtLeast(70f * d)
@@ -313,7 +316,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             // ghost communicates exactly where it will land.
             if (p != null) {
                 val (rows, cols) = dims(p)
-                val unit = min(cell * .78f, 27f*d)
+                val unit = min(cell * .96f, 34f*d)
                 val left = dragX - cols*unit*dragAnchorX; val top = dragY - rows*unit*dragAnchorY
                 p.cells.forEach { (r,c) ->
                     val rect=RectF(left+c*unit,top+r*unit,left+(c+1)*unit,top+(r+1)*unit)
@@ -336,7 +339,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
 
     private fun drawPiece(canvas: Canvas, piece: Piece, box: RectF, ghost: Boolean, highlighted: Boolean = false) {
         val (rows, cols) = dims(piece)
-        val unit = min(min(box.width()/(cols+1.0f), box.height()/(rows+1.0f)), 27f*d)
+        val unit = min(min(box.width()/(cols+1.0f), box.height()/(rows+1.0f)), 20f*d)
         val totalW=cols*unit; val totalH=rows*unit
         val left=box.centerX()-totalW/2f; val top=box.centerY()-totalH/2f
         piece.cells.forEach { (r,c) ->
@@ -417,7 +420,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         val piece = pieces.getOrNull(selected)
         val target = piece?.let {
             val (rows, cols) = dims(it)
-            val dragUnit = min(cell * .78f, 27f*d)
+            val dragUnit = min(cell * .96f, 34f*d)
             val centerX = x + (0.5f - dragAnchorX) * cols * dragUnit
             val centerY = y + (0.5f - dragAnchorY) * rows * dragUnit
             boardCell(centerX, centerY)
