@@ -111,7 +111,14 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         invalidate()
     }
 
-    private fun randomPiece(): Piece {\n        val available = when (difficulty) {\n            "easy" -> shapes.take(12) // singles, short lines, 2x2, 2x3 and 3x3 blocks\n            "hard" -> shapes\n            else -> shapes.take(15)\n        }\n        return Piece(available[Random.nextInt(available.size)])\n    }
+    private fun randomPiece(): Piece {
+        val available = when (difficulty) {
+            "easy" -> shapes.take(12) // singles, short lines, 2x2, 2x3 and 3x3 blocks
+            "hard" -> shapes
+            else -> shapes.take(15)
+        }
+        return Piece(available[Random.nextInt(available.size)])
+    }
 
     private fun levelTarget() = 2 + (currentLevel - 1) / 5
     private fun remainingSeconds(): Int = ((timeLimitMs - (SystemClock.elapsedRealtime() - startedAt)).coerceAtLeast(0L) / 1000L).toInt()
