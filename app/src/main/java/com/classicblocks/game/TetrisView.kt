@@ -305,6 +305,20 @@ class TetrisView(context: Context) : View(context) {
         invalidate()
     }
 
+    // When LEFT is still held as a piece locks, the next piece joins the
+    // left-side stack from above the visible field instead of falling from center.
+    // Starting above the highest hidden cell gives the piece room to descend even
+    // after the stack has grown beyond the top border.
+    private fun spawnNextPiece(type: Int): Piece {
+        val next = Piece(type, shapes[type].map { it.copyOf() }.toTypedArray())
+        if (heldHorizontal == -1) {
+            next.x = 0
+            val highestHiddenY = hiddenCells.keys.minOfOrNull { it.second } ?: 0
+            next.y = minOf(-4, highestHiddenY - 4)
+        }
+        return next
+    }
+
     private fun finishLockedPiece(cleared: Int) {
         if (cleared > 0) {
             score += intArrayOf(0, 100, 300, 500, 800)[cleared.coerceAtMost(4)]
@@ -314,7 +328,7 @@ class TetrisView(context: Context) : View(context) {
             high = score
             context.getSharedPreferences("game", Context.MODE_PRIVATE).edit().putInt("high", high).apply()
         }
-        current = Piece(nextType, shapes[nextType].map { it.copyOf() }.toTypedArray())
+        current = spawnNextPiece(nextType)
         groundedSince = 0L
         lockDelayResets = 0
         nextType = Random.nextInt(7)
