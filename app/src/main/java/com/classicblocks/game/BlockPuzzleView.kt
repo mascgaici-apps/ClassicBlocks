@@ -14,7 +14,7 @@ import kotlin.math.min
 import kotlin.random.Random
 
 /** Drag-and-place 10x10 block puzzle. Pieces do not fall or rotate. */
-class BlockPuzzleView(context: Context, private val mode: String = "classic", private val onHome: () -> Unit) : View(context) {
+class BlockPuzzleView(context: Context, private val mode: String = "classic", private val difficulty: String = "normal", private val onHome: () -> Unit) : View(context) {
     private data class Piece(val cells: List<Pair<Int, Int>>)
     private val prefs = context.getSharedPreferences("classicblocks_block_puzzle", Context.MODE_PRIVATE)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -93,7 +93,11 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         listOf(0 to 0, 0 to 1, 0 to 2, 1 to 1, 2 to 1),
         listOf(0 to 1, 1 to 0, 1 to 1, 1 to 2, 2 to 1),
         listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3, 1 to 0),
-        listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0, 3 to 1)
+        listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0, 3 to 1),
+        // Regular beginner-friendly six-cell and nine-cell pieces.
+        listOf(0 to 0, 0 to 1, 0 to 2, 1 to 0, 1 to 1, 1 to 2),
+        listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1, 2 to 0, 2 to 1),
+        (0..2).flatMap { r -> (0..2).map { c -> r to c } }
     )
 
     init { isClickable = true; newGame() }
@@ -107,7 +111,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         invalidate()
     }
 
-    private fun randomPiece() = Piece(shapes[Random.nextInt(shapes.size)])
+    private fun randomPiece(): Piece {\n        val available = when (difficulty) {\n            "easy" -> shapes.take(12) // singles, short lines, 2x2, 2x3 and 3x3 blocks\n            "hard" -> shapes\n            else -> shapes.take(15)\n        }\n        return Piece(available[Random.nextInt(available.size)])\n    }
 
     private fun levelTarget() = 2 + (currentLevel - 1) / 5
     private fun remainingSeconds(): Int = ((timeLimitMs - (SystemClock.elapsedRealtime() - startedAt)).coerceAtLeast(0L) / 1000L).toInt()
@@ -235,7 +239,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         paint.textSize = min(w, h) * .065f
         canvas.drawText("方块拼图", if (w > h) w * .78f else w / 2f, if (w > h) 28f * d else 35f * d, paint)
         paint.textSize = 13f * d; paint.color = Color.GRAY
-        val status = when (mode) { "level" -> "第$currentLevel/50关  消除 $clearedLines/${levelTarget()} 行"; "timed" -> "限时 ${remainingSeconds()}秒"; else -> "经典无尽模式" }
+        val status = when (mode) { "level" -> "第$currentLevel/50关  消除 $clearedLines/${levelTarget()} 行"; "timed" -> "限时 ${remainingSeconds()}秒"; else -> "经典${when(difficulty) { "easy" -> "简单"; "hard" -> "困难"; else -> "普通" }}模式" }
         canvas.drawText("$status  SCORE $score  BEST $best", if (w > h) w * .78f else w / 2f, if (w > h) 46f * d else 57f * d, paint)
 
         paint.color = Color.rgb(25,25,25); canvas.drawRoundRect(boardRect, 7f*d, 7f*d, paint)
