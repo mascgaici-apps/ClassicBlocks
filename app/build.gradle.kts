@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
-        versionName = "1.52"
-        // 1.52 unifies block-puzzle drag geometry and refreshes the scrollable game selector.
+        versionCode = 54
+        versionName = "1.53"
+        // 1.53 fixes full-range game selector scrolling and focus alignment.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
