@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 51
-        versionName = "1.50"
-        // 1.50 unifies a closer three-cell thumb clearance across all block-puzzle modes.
+        versionCode = 52
+        versionName = "1.51"
+        // 1.51 routes classic, timed and stage grab/preview/floating geometry through one shared implementation.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
