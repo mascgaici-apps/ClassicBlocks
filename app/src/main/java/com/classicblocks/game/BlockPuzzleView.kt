@@ -469,7 +469,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                     dragging=true
                     dragX=event.x;dragY=event.y
                     updateLandingPreview(event.x,event.y)
-                    invalidate()
+                    postInvalidateOnAnimation()
                 }
                 return true
             }
