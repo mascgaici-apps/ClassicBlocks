@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 50
-        versionName = "1.49"
-        // 1.49 unifies thumb clearance across all modes and restores explicit level objectives.
+        versionCode = 51
+        versionName = "1.50"
+        // 1.50 unifies a closer three-cell thumb clearance across all block-puzzle modes.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
