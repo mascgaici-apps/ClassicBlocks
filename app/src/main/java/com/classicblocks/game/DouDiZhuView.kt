@@ -12,7 +12,7 @@ import kotlin.math.min
 import kotlin.random.Random
 
 private data class PokerCard(val rank:Int,val suit:Int,val deck:Int) {
-    val label:String get() = when(rank){14->"A";15->"2";16->"小王";17->"大王";else->rank.toString()}
+    val label:String get() = when(rank){11->"J";12->"Q";13->"K";14->"A";15->"2";16->"小王";17->"大王";else->rank.toString()}
 }
 private data class PokerPlay(val kind:Int,val count:Int,val high:Int,val cards:List<PokerCard>) {
     fun name():String=when(kind){1->"单张";2->"对子";3->"三张";4->"三带一";5->"三带二";6->"顺子";7->"连对";8->"飞机";9->"炸弹";10->"王炸";else->"牌型"}
@@ -115,8 +115,16 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             paint.color=if(i in selected)gray else Color.rgb(225,225,220);paint.style=Paint.Style.FILL;c.drawRoundRect(r,4*density,4*density,paint)
             paint.color=Color.DKGRAY;paint.style=Paint.Style.STROKE;paint.strokeWidth=1*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
             val card=hand[i]
-            text(c,card.label,r.left+4*density,r.top+15*density,if(card.rank>=16)9*density else 11*density,dark,Paint.Align.LEFT)
-            if(card.rank<16)text(c,suits[card.suit],r.left+4*density,r.top+29*density,10*density,dark,Paint.Align.LEFT)
+            if(card.rank==17){
+                paint.color=dark;paint.style=Paint.Style.FILL;c.drawRoundRect(r,4*density,4*density,paint)
+                paint.color=gray;paint.style=Paint.Style.STROKE;paint.strokeWidth=1.2f*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
+                text(c,"大王",r.centerX(),r.centerY()+4*density,12*density,gray)
+            }else if(card.rank==16){
+                text(c,"小王",r.centerX(),r.centerY()+4*density,12*density,dark)
+            }else{
+                text(c,card.label,r.left+4*density,r.top+15*density,11*density,dark,Paint.Align.LEFT)
+                text(c,suits[card.suit],r.left+4*density,r.top+29*density,10*density,dark,Paint.Align.LEFT)
+            }
         }
     }
     private fun drawCardCounter(c:Canvas,w:Float,h:Float){
@@ -129,7 +137,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             val inHand=hands[0].count{it.rank==rank}
             val played=playedHistory.count{it.rank==rank}
             val remain=(total-inHand-played).coerceAtLeast(0)
-            val label=when(rank){14->"A";15->"2";16->"小";17->"大";else->rank.toString()}
+            val label=when(rank){11->"J";12->"Q";13->"K";14->"A";15->"2";16->"小";17->"大";else->rank.toString()}
             val x=8*density+cellW*(index+.5f)
             text(c,label,x,y+8*density,9*density,dark)
             text(c,remain.toString(),x,y+20*density,9*density,gray)
@@ -157,8 +165,16 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             val r=RectF(left+index*step,cy-cardH/2,left+index*step+cardW,cy+cardH/2)
             paint.style=Paint.Style.FILL;paint.color=Color.rgb(225,225,220);c.drawRoundRect(r,4*density,4*density,paint)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=1.2f*density;paint.color=dark;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
-            text(c,card.label,r.left+3*density,r.top+14*density,if(card.rank>=16)8*density else 10*density,dark,Paint.Align.LEFT)
-            if(card.rank<16)text(c,suits[card.suit],r.left+3*density,r.top+27*density,9*density,dark,Paint.Align.LEFT)
+            if(card.rank==17){
+                paint.color=dark;paint.style=Paint.Style.FILL;c.drawRoundRect(r,4*density,4*density,paint)
+                paint.color=gray;paint.style=Paint.Style.STROKE;paint.strokeWidth=1.2f*density;c.drawRoundRect(r,4*density,4*density,paint);paint.style=Paint.Style.FILL
+                text(c,"大王",r.centerX(),r.centerY()+4*density,10*density,gray)
+            }else if(card.rank==16){
+                text(c,"小王",r.centerX(),r.centerY()+4*density,10*density,dark)
+            }else{
+                text(c,card.label,r.left+3*density,r.top+14*density,10*density,dark,Paint.Align.LEFT)
+                text(c,suits[card.suit],r.left+3*density,r.top+27*density,9*density,dark,Paint.Align.LEFT)
+            }
         }
         if(cards.size>shown.size)text(c,"另有 ${cards.size-shown.size} 张",cx,cy+cardH/2+13*density,9*density,gray)
     }
