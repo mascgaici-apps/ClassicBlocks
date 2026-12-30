@@ -257,7 +257,9 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
             }
             if(p!=null) {
                 val (rows,cols)=dims(p);val unit=cell*.96f
-                val left=dragX-cols*unit*dragAnchorX;val top=dragY-rows*unit*dragAnchorY
+                val (left,top)=BlockPuzzleDragGeometry.floatingOrigin(
+                    dragX,dragY,rows,cols,unit,dragAnchorX,dragAnchorY
+                )
                 p.cells.forEach { (r,col)->drawBlock(c,RectF(left+col*unit,top+r*unit,left+(col+1)*unit,top+(r+1)*unit)) }
             }
         }
@@ -326,8 +328,9 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         if(p==null){preview=null;return}
         val (rows,cols)=dims(p)
         val dragUnit=cell*.96f
-        val centerX=x+(0.5f-dragAnchorX)*cols*dragUnit
-        val centerY=y+(0.5f-dragAnchorY)*rows*dragUnit
+        val (centerX,centerY)=BlockPuzzleDragGeometry.previewCenter(
+            x,y,rows,cols,dragUnit,dragAnchorX,dragAnchorY
+        )
         if(!boardRect.contains(centerX,centerY)){preview=null;return}
         val row=floor((centerY-boardRect.top)/cell).toInt().coerceIn(0,9)
         val col=floor((centerX-boardRect.left)/cell).toInt().coerceIn(0,9)
@@ -345,12 +348,10 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
                     selected=i
                     val piece=pieces[i]!!
                     val (rows,cols)=dims(piece)
-                    val lowestRow=piece.cells.maxOf { it.first }
-                    val bottomCells=piece.cells.filter { it.first==lowestRow }
-                    val gripCell=bottomCells.minBy { kotlin.math.abs(it.second+.5f-cols/2f) }
-                    dragAnchorX=(gripCell.second+.5f)/cols.toFloat()
-                    // Three-cell clearance: one cell closer than the previous oversized offset.
-                    dragAnchorY=(gripCell.first+4f)/rows.toFloat()
+                    // Shared grab geometry: identical to classic and timed mode.
+                    val anchor=BlockPuzzleDragGeometry.grabAnchor(piece.cells)
+                    dragAnchorX=anchor.first
+                    dragAnchorY=anchor.second
                     dragging=true;updatePreview(e.x,e.y);invalidate();return true
                 }
                 return true
