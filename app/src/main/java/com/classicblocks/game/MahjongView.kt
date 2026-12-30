@@ -185,7 +185,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   sortHand(seat);if(index !in hands[seat].indices)return
   val tile=hands[seat].removeAt(index);discards[seat].add(tile);currentDiscard=tile
   turn=(seat+1)%4;drawn=false
-  if(seat==0){message="你打出 ${tile.label()}";invalidate();postDelayed({aiTurn()},450)}else{message="电脑打出 ${tile.label()}";invalidate();postDelayed({humanDraw()},400)}
+  if(seat==0){message="你打出 ${tile.label()}";invalidate();postDelayed({aiTurn()},450)}else{message="电脑打出 ${tile.label()}";invalidate();postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}
  }
  private fun humanDraw(){
   if(page!=2||turn!=0)return
@@ -208,6 +208,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   discard(turn,discardIndex)
  }
  override fun onTouchEvent(e:MotionEvent):Boolean{
+  if(e.actionMasked==MotionEvent.ACTION_DOWN){downY=e.y;return true}
+  if(e.actionMasked==MotionEvent.ACTION_MOVE)return true
   if(e.actionMasked!=MotionEvent.ACTION_UP)return true
   val x=e.x;val y=e.y
   if(page==2){
@@ -221,6 +223,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    action=="difficulty"->{difficulty=(difficulty+1)%3}
    action=="backRegions"->page=0
    action=="exit"||action=="exitTable"->onExit()
+   action=="draw"->{if(turn==0&&!drawn){if(wall.isEmpty()){page=3;winner=-1;message="流局"}else humanDraw()}else message="现在不能摸牌"}
    action=="discard"->{if(turn==0&&drawn&&selected>=0)discard(0,selected)else message="请先摸牌并选择要打出的牌"}
    action=="win"->{if(turn==0&&drawn&&isWin(hands[0])){winner=0;page=3;message="自摸胡牌！"}else message="当前手牌还不能胡牌"}
    action=="again"->startGame()
