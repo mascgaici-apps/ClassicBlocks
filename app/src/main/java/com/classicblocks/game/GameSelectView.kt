@@ -1,4 +1,5 @@
 package com.classicblocks.game
+
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -6,22 +7,139 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
-class GameSelectView(context:Context,private val onSelect:(String)->Unit):View(context){
- private val p=Paint(Paint.ANTI_ALIAS_FLAG)
- private val options=listOf("俄罗斯方块","五子棋","贪食蛇","2048","军棋","象棋","方块拼图","超级玛丽","斗地主")
- private val ids=listOf("tetris","gomoku","snake","2048","army","xiangqi","blockpuzzle","platformer","doudizhu")
- private val keys=Array(options.size){RectF()}
- private val fg=Color.rgb(190,190,190);private val dark=Color.rgb(18,18,18);private val d=resources.displayMetrics.density
- override fun onDraw(c:Canvas){
-  super.onDraw(c);c.drawColor(Color.BLACK);val w=width.toFloat();val h=height.toFloat();val u=minOf(w,h)
-  p.color=fg;p.textAlign=Paint.Align.CENTER;p.typeface=android.graphics.Typeface.create("monospace",android.graphics.Typeface.BOLD);p.textSize=(u*.075f).coerceIn(25f,42f)
-  c.drawText("掌机游戏",w/2,h*.15f,p);p.color=Color.GRAY;p.textSize=(u*.027f).coerceIn(11f,16f);c.drawText("CLASSIC HANDHELD COLLECTION",w/2,h*.19f,p)
-  p.typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD);p.textSize=(u*.047f).coerceIn(18f,27f)
-  val gap=if(h>w)7f*d else 5f*d;val rowH=minOf(43f*d,(h*.69f-gap*(options.size-1))/options.size).coerceAtLeast(22f*d);val total=options.size*rowH+(options.size-1)*gap;val top=(h-total)/2f+u*.035f
-  for(i in options.indices){val tw=p.measureText(options[i]);val rw=tw+34f*d;val r=RectF((w-rw)/2f,top+i*(rowH+gap),(w+rw)/2f,top+i*(rowH+gap)+rowH);keys[i]=r
-   p.color=dark;p.style=Paint.Style.FILL;c.drawRoundRect(r,8f*d,8f*d,p);p.color=fg;p.style=Paint.Style.STROKE;p.strokeWidth=1.5f*d;c.drawRoundRect(r,8f*d,8f*d,p);p.style=Paint.Style.FILL
-   p.color=fg;p.textSize=(u*.047f).coerceIn(17f,26f);c.drawText(options[i],w/2,r.centerY()+p.textSize*.34f,p)}
-  p.color=Color.GRAY;p.textSize=(u*.024f).coerceIn(10f,14f);p.typeface=android.graphics.Typeface.DEFAULT;c.drawText("选择游戏进入",w/2,h*.95f,p)
- }
- override fun onTouchEvent(e:MotionEvent):Boolean{if(e.action==MotionEvent.ACTION_UP)keys.forEachIndexed{i,r->if(r.contains(e.x,e.y)){onSelect(ids[i]);return true}};return true}
+import android.view.ViewConfiguration
+import kotlin.math.abs
+import kotlin.math.min
+
+class GameSelectView(context: Context, private val onSelect: (String) -> Unit) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val options = listOf("俄罗斯方块", "五子棋", "贪食蛇", "2048", "军棋", "象棋", "方块拼图", "超级玛丽", "斗地主")
+    private val ids = listOf("tetris", "gomoku", "snake", "2048", "army", "xiangqi", "blockpuzzle", "platformer", "doudizhu")
+
+    private val density = resources.displayMetrics.density
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val rowRects = Array(options.size) { RectF() }
+    private var scrollY = 0f
+    private var downY = 0f
+    private var downX = 0f
+    private var downScrollY = 0f
+    private var pressedIndex = -1
+    private var dragging = false
+    private var listTop = 0f
+    private var listBottom = 0f
+    private var rowHeight = 0f
+    private var maxScroll = 0f
+
+    private val normalText = Color.rgb(174, 174, 174)
+    private val selectedText = Color.WHITE
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawColor(Color.BLACK)
+
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val unit = min(w, h)
+
+        paint.typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+        paint.textAlign = Paint.Align.CENTER
+        paint.color = Color.rgb(205, 205, 205)
+        paint.textSize = (unit * .068f).coerceIn(23f * density, 36f * density)
+        canvas.drawText("掌机游戏", w / 2f, h * .135f, paint)
+
+        paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+        paint.color = Color.GRAY
+        paint.textSize = (unit * .023f).coerceIn(10f * density, 14f * density)
+        canvas.drawText("CLASSIC HANDHELD COLLECTION", w / 2f, h * .185f, paint)
+
+        listTop = h * .245f
+        listBottom = h * .895f
+        val viewportHeight = (listBottom - listTop).coerceAtLeast(1f)
+        // Keep eight entries visible; additional games are reached by vertical swiping.
+        rowHeight = viewportHeight / 8f
+        maxScroll = (options.size * rowHeight - viewportHeight).coerceAtLeast(0f)
+        scrollY = scrollY.coerceIn(0f, maxScroll)
+
+        canvas.save()
+        canvas.clipRect(0f, listTop, w, listBottom)
+        options.indices.forEach { index ->
+            val centerY = listTop + index * rowHeight + rowHeight / 2f - scrollY
+            val rect = RectF(0f, centerY - rowHeight / 2f, w, centerY + rowHeight / 2f)
+            rowRects[index] = rect
+
+            val selected = index == pressedIndex
+            paint.style = Paint.Style.FILL
+            paint.typeface = android.graphics.Typeface.create(
+                "sans-serif",
+                if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.MEDIUM
+            )
+            paint.textAlign = Paint.Align.CENTER
+            paint.color = if (selected) selectedText else normalText
+            val baseSize = min(rowHeight * .39f, unit * .041f).coerceAtLeast(13f * density)
+            paint.textSize = if (selected) baseSize * 1.20f else baseSize
+            canvas.drawText(options[index], w / 2f, centerY + paint.textSize * .34f, paint)
+        }
+        canvas.restore()
+
+        paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+        paint.color = Color.GRAY
+        paint.textSize = (unit * .022f).coerceIn(10f * density, 13f * density)
+        canvas.drawText("上下滑动选择游戏", w / 2f, h * .955f, paint)
+    }
+
+    private fun hitIndex(x: Float, y: Float): Int {
+        if (y < listTop || y >= listBottom) return -1
+        val index = ((y - listTop + scrollY) / rowHeight.coerceAtLeast(1f)).toInt()
+        return index.takeIf { it in options.indices && x >= 0f && x <= width.toFloat() } ?: -1
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                downScrollY = scrollY
+                dragging = false
+                pressedIndex = hitIndex(event.x, event.y)
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dy = event.y - downY
+                if (!dragging && abs(dy) > touchSlop) {
+                    dragging = true
+                    pressedIndex = -1
+                }
+                if (dragging) {
+                    scrollY = (downScrollY - dy).coerceIn(0f, maxScroll)
+                    invalidate()
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                val selected = if (!dragging) hitIndex(event.x, event.y) else -1
+                pressedIndex = -1
+                if (selected >= 0) {
+                    invalidate()
+                    onSelect(ids[selected])
+                } else {
+                    invalidate()
+                }
+                performClick()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                pressedIndex = -1
+                dragging = false
+                invalidate()
+                return true
+            }
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
 }
