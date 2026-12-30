@@ -188,13 +188,16 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             val bt = if(prefs.contains("cover_board_y")) boardCy-cell*5f else defaultTop
             boardRect = RectF(bl,bt,bl+cell*10f,bt+cell*10f)
             val scale = prefs.getFloat("cover_tray_scale",1f).coerceIn(.65f,1.5f)
-            val gw=(w-20f*d)*scale; val gh=h*.25f*scale
+            val gw=(w-20f*d)*scale; val gh=h*.19f*scale
             val gcx=prefs.getFloat("cover_tray_x",.5f)*w; val gcy=prefs.getFloat("cover_tray_y",.82f)*h
             trayGroupRect=RectF(gcx-gw/2f,gcy-gh/2f,gcx+gw/2f,gcy+gh/2f)
             for(i in 0..2){val sw=gw/3f;trayRects[i]=RectF(trayGroupRect.left+i*sw+2f*d,trayGroupRect.top,trayGroupRect.left+(i+1)*sw-2f*d,trayGroupRect.bottom)}
             settingsRect.set(w*.79f,h*.018f,w*.98f,h*.075f)
             finishLayoutRect.set(w*.57f,h*.018f,w*.77f,h*.075f)
             resetLayoutRect.set(w*.78f,h*.085f,w*.98f,h*.14f)
+            homeRect.set(w*.16f,h*.925f,w*.46f,h*.975f)
+            restartRect.set(w*.54f,h*.925f,w*.84f,h*.975f)
+            continueRect.set(w*.2f,h*.875f,w*.8f,h*.92f)
         } else if (landscape) {
             cell = min((h - 42f * d) / 10f, (w * .59f) / 10f).coerceAtLeast(8f * d)
             val size = cell * 10f
