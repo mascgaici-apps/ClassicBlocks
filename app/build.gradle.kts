@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "1.34"
-        // 1.34 fixes overlapping card hit targets and drag-to-select.
+        versionCode = 36
+        versionName = "1.35"
+        // 1.35 displays J/Q/K and gives the two jokers distinct grayscale faces.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
