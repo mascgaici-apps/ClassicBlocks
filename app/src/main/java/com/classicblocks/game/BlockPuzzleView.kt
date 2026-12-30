@@ -39,8 +39,20 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     private var dragAnchorX = 0.5f
     private var dragAnchorY = 0.5f
     private var boardRect = RectF()
+    private var trayGroupRect = RectF()
     private var cell = 0f
     private val trayRects = Array(3) { RectF() }
+    private var layoutProfile = "inner"
+    private var editingLayout = false
+    private var movingLayoutPart = ""
+    private var layoutOffsetX = 0f
+    private var layoutOffsetY = 0f
+    private var resizingLayoutPart = ""
+    private var pinchStartDistance = 0f
+    private var pinchStartScale = 1f
+    private val settingsRect = RectF()
+    private val finishLayoutRect = RectF()
+    private val resetLayoutRect = RectF()
     private val homeRect = RectF()
     private val restartRect = RectF()
     private val continueRect = RectF()
@@ -162,13 +174,35 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         val landscape = w > h
         val side = min(w, h)
         val topInfo = if (landscape) 62f * d else 78f * d
-        if (landscape) {
+        val ratio = w / h.coerceAtLeast(1f)
+        val cover = ratio in .78f..1.22f
+        layoutProfile = if (cover) "cover" else "inner"
+        if (cover) {
+            // Cover screen: board above and pieces below, ideal for one-thumb dragging.
+            cell = (min((w - 28f*d)/10f, (h*.54f)/10f) * prefs.getFloat("cover_board_scale",1f).coerceIn(.72f,1.35f)).coerceAtLeast(6f*d)
+            val defaultLeft = (w-cell*10f)/2f
+            val defaultTop = h*.085f
+            val boardCx = prefs.getFloat("cover_board_x",.5f)*w
+            val boardCy = prefs.getFloat("cover_board_y",(defaultTop+cell*5f)/h)*h
+            val bl = if(prefs.contains("cover_board_x")) boardCx-cell*5f else defaultLeft
+            val bt = if(prefs.contains("cover_board_y")) boardCy-cell*5f else defaultTop
+            boardRect = RectF(bl,bt,bl+cell*10f,bt+cell*10f)
+            val scale = prefs.getFloat("cover_tray_scale",1f).coerceIn(.65f,1.5f)
+            val gw=(w-20f*d)*scale; val gh=h*.25f*scale
+            val gcx=prefs.getFloat("cover_tray_x",.5f)*w; val gcy=prefs.getFloat("cover_tray_y",.82f)*h
+            trayGroupRect=RectF(gcx-gw/2f,gcy-gh/2f,gcx+gw/2f,gcy+gh/2f)
+            for(i in 0..2){val sw=gw/3f;trayRects[i]=RectF(trayGroupRect.left+i*sw+2f*d,trayGroupRect.top,trayGroupRect.left+(i+1)*sw-2f*d,trayGroupRect.bottom)}
+            settingsRect.set(w*.79f,h*.018f,w*.98f,h*.075f)
+            finishLayoutRect.set(w*.57f,h*.018f,w*.77f,h*.075f)
+            resetLayoutRect.set(w*.78f,h*.085f,w*.98f,h*.14f)
+        } else if (landscape) {
             cell = min((h - 42f * d) / 10f, (w * .59f) / 10f).coerceAtLeast(8f * d)
             val size = cell * 10f
             boardRect = RectF(18f * d, (h - size) / 2f + 8f * d, 18f * d + size, (h - size) / 2f + 8f * d + size)
             val trayX = boardRect.right + 22f * d
             val trayW = w - trayX - 14f * d
             for (i in 0..2) trayRects[i] = RectF(trayX, 42f * d + i * (h - 58f * d) / 3f, trayX + trayW, 42f * d + (i + 1) * (h - 58f * d) / 3f - 8f * d)
+            trayGroupRect = RectF(trayX,42f*d,trayX+trayW,h-48f*d)
             homeRect.set(trayX, h - 42f * d, trayX + trayW * .46f, h - 8f * d)
             restartRect.set(trayX + trayW * .54f, h - 42f * d, trayX + trayW, h - 8f * d)
             continueRect.set(trayX, h - 82f * d, trayX + trayW, h - 48f * d)
@@ -182,6 +216,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             val trayBottom = h - 88f * d
             val trayH = max(48f * d, trayBottom - trayTop)
             for (i in 0..2) trayRects[i] = RectF(8f * d + i * (w - 16f * d) / 3f, trayTop, 8f * d + (i + 1) * (w - 16f * d) / 3f - 4f * d, trayTop + trayH)
+            trayGroupRect = RectF(8f*d,trayTop,w-8f*d,trayTop+trayH)
             homeRect.set(w * .18f, h - 43f * d, w * .47f, h - 9f * d)
             restartRect.set(w * .53f, h - 43f * d, w * .82f, h - 9f * d)
             continueRect.set(w * .2f, h - 82f * d, w * .8f, h - 48f * d)
@@ -220,6 +255,16 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
             paint.alpha = 255
         }
         if (lineClearActive) postInvalidateDelayed(85L)
+        if (layoutProfile == "cover") {
+            drawButton(canvas,settingsRect,if(editingLayout) "布局中" else "布局")
+            if(editingLayout){
+                drawButton(canvas,finishLayoutRect,"完成"); drawButton(canvas,resetLayoutRect,"恢复默认")
+                paint.color=Color.LTGRAY;paint.textAlign=Paint.Align.CENTER;paint.textSize=11f*d
+                canvas.drawText("拖动棋盘或下方方块区；双指缩放",w/2f,h*.155f,paint)
+                paint.style=Paint.Style.STROKE;paint.strokeWidth=2f*d;paint.color=Color.LTGRAY
+                canvas.drawRoundRect(boardRect,6f*d,6f*d,paint);canvas.drawRoundRect(trayGroupRect,6f*d,6f*d,paint);paint.style=Paint.Style.FILL
+            }
+        }
 
         for (i in 0..2) {
             val box = trayRects[i]
@@ -368,6 +413,31 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if(layoutProfile=="cover" && editingLayout){
+            when(event.actionMasked){
+                MotionEvent.ACTION_DOWN->{
+                    movingLayoutPart=when{boardRect.contains(event.x,event.y)->"board";trayGroupRect.contains(event.x,event.y)->"tray";else->""}
+                    val r=if(movingLayoutPart=="board")boardRect else trayGroupRect
+                    layoutOffsetX=event.x-r.centerX();layoutOffsetY=event.y-r.centerY();return true
+                }
+                MotionEvent.ACTION_POINTER_DOWN->{
+                    if(movingLayoutPart.isNotEmpty()&&event.pointerCount>=2){val dx=event.getX(0)-event.getX(1);val dy=event.getY(0)-event.getY(1);pinchStartDistance=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(1f);val key=if(movingLayoutPart=="board")"cover_board_scale" else "cover_tray_scale";pinchStartScale=prefs.getFloat(key,1f);resizingLayoutPart=movingLayoutPart;movingLayoutPart=""};return true
+                }
+                MotionEvent.ACTION_MOVE->{
+                    if(resizingLayoutPart.isNotEmpty()&&event.pointerCount>=2){val dx=event.getX(0)-event.getX(1);val dy=event.getY(0)-event.getY(1);val scale=(pinchStartScale*kotlin.math.sqrt(dx*dx+dy*dy)/pinchStartDistance).coerceIn(.65f,1.5f);val key=if(resizingLayoutPart=="board")"cover_board_scale" else "cover_tray_scale";prefs.edit().putFloat(key,scale).apply()}
+                    else if(movingLayoutPart.isNotEmpty()){val x=(event.x-layoutOffsetX).coerceIn(10f*d,width-10f*d);val y=(event.y-layoutOffsetY).coerceIn(45f*d,height-25f*d);val prefix=if(movingLayoutPart=="board")"cover_board" else "cover_tray";prefs.edit().putFloat(prefix+"_x",x/width.coerceAtLeast(1)).putFloat(prefix+"_y",y/height.coerceAtLeast(1)).apply()}
+                    postInvalidateOnAnimation();return true
+                }
+                MotionEvent.ACTION_UP->{
+                    if(finishLayoutRect.contains(event.x,event.y))editingLayout=false
+                    else if(resetLayoutRect.contains(event.x,event.y)){prefs.edit().remove("cover_board_x").remove("cover_board_y").remove("cover_board_scale").remove("cover_tray_x").remove("cover_tray_y").remove("cover_tray_scale").apply()}
+                    else if(settingsRect.contains(event.x,event.y))editingLayout=false
+                    movingLayoutPart="";resizingLayoutPart="";invalidate();return true
+                }
+                MotionEvent.ACTION_POINTER_UP->{resizingLayoutPart="";return true}
+                MotionEvent.ACTION_CANCEL->{movingLayoutPart="";resizingLayoutPart="";invalidate();return true}
+            };return true
+        }
         when(event.action) {
             MotionEvent.ACTION_DOWN -> {
                 if (lineClearActive) return true
@@ -385,7 +455,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                     dragAnchorY=((event.y-pieceTop)/(rows*trayUnit)).coerceIn(0f,1f)
                     dragging=true
                     updateLandingPreview(event.x,event.y)
-                    invalidate()
+                    postInvalidateOnAnimation()
                     return true
                 }
                 return true
@@ -401,6 +471,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                if(layoutProfile=="cover" && settingsRect.contains(downX,downY)){editingLayout=true;selected=-1;dragging=false;invalidate();return true}
                 if(homeRect.contains(downX,downY)){onHome();return true}
                 if(restartRect.contains(downX,downY)){newGame();return true}
                 if(continueRect.contains(downX,downY) && levelComplete) {
