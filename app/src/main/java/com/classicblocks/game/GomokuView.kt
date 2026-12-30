@@ -16,6 +16,14 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
  private data class Move(val r:Int,val c:Int,val player:Int)
  private val moves=ArrayList<Move>()
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
+ private val layoutPrefs=context.getSharedPreferences("gomoku_layout",Context.MODE_PRIVATE)
+ private var layoutProfile="inner"
+ private var layoutEditing=false
+ private var layoutDragTarget=0
+ private var layoutDragOffsetX=0f; private var layoutDragOffsetY=0f
+ private var layoutPinchTarget=0
+ private var layoutPinchDistance=0f; private var layoutPinchScale=1f
+ private var layoutDone=RectF(); private var actionGroup=RectF(); private var layoutEditRect=RectF()
  private val fg=Color.rgb(190,190,190); private val dark=Color.rgb(18,18,18)
  private var player=1; private var winner=0; private var settings=false; private var isDraw=false
  private var mode=1 // 0 local two-player, 1 human vs computer (default)
@@ -30,26 +38,54 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
   val w=width.toFloat();val h=height.toFloat();val u=minOf(w,h);val cover=w/h in .78f..1.22f
   p.color=fg;p.textAlign=Paint.Align.CENTER;p.typeface=android.graphics.Typeface.create("monospace",android.graphics.Typeface.BOLD)
   p.textSize=(u*.055f).coerceIn(18f,30f);c.drawText("五 子 棋",w/2,h*.065f,p)
-  val side=if(cover) minOf(w*.72f,h*.58f) else minOf(w*.88f,h*.49f)
-  val top=if(cover) h*.12f else h*.15f;val left=(w-side)/2;boardRect=RectF(left,top,left+side,top+side)
+  layoutProfile=if(cover)"cover" else "inner"
+  val baseSide=if(cover) minOf(w*.60f,h*.68f) else minOf(w*.88f,h*.49f)
+  val boardScale=layoutPrefs.getFloat("${layoutProfile}_board_scale",1f).coerceIn(.68f,1.28f)
+  val side=(baseSide*boardScale).coerceAtMost(minOf(w*.88f,h*.78f))
+  val defaultBoardX=if(cover).33f else .5f
+  val defaultBoardY=if(cover).53f else .395f
+  val boardCx=layoutPrefs.getFloat("${layoutProfile}_board_x",defaultBoardX)*w
+  val boardCy=layoutPrefs.getFloat("${layoutProfile}_board_y",defaultBoardY)*h
+  val left=(boardCx-side/2f).coerceIn(0f,(w-side).coerceAtLeast(0f))
+  val top=(boardCy-side/2f).coerceIn(h*.16f,(h*.88f-side).coerceAtLeast(h*.16f))
+  boardRect=RectF(left,top,left+side,top+side)
   drawBoard(c,side)
-  val statusY=boardRect.bottom+u*.055f
+  val statusY=if(cover)h*.105f else boardRect.bottom+u*.055f
   p.color=fg;p.textSize=(u*.033f).coerceIn(12f,18f)
   val status=when {
    winner==1->"黑棋胜利";winner==2->"白棋胜利";isDraw->"平局"
    mode==1->if(player==1)"轮到你（黑棋）" else "电脑思考中（白棋）"
    else->if(player==1)"黑棋回合" else "白棋回合"
   }
-  c.drawText(status,w/2,statusY,p)
+  c.drawText(status,if(cover)w*.34f else w/2,statusY,p)
   p.color=Color.GRAY;p.textSize=(u*.024f).coerceIn(10f,14f)
-  c.drawText("已落子 "+moves.size+" 手  ·  "+if(mode==1)"人机 "+listOf("简单","普通","困难")[difficulty] else "双人对弈",w/2,statusY+u*.035f,p)
-  val y=if(cover)h*.83f else minOf(h*.88f,boardRect.bottom+u*.13f)
-  val bw=w*.25f;val bh=(u*.105f).coerceIn(36f,54f);val gap=w*.035f
-  undo=RectF(w/2-1.5f*bw-gap,y,w/2-.5f*bw-gap,y+bh)
-  fresh=RectF(w/2-.5f*bw,y,w/2+.5f*bw,y+bh)
-  menu=RectF(w/2+.5f*bw+gap,y,w/2+1.5f*bw+gap,y+bh)
+  c.drawText("已落子 "+moves.size+" 手  ·  "+if(mode==1)"人机 "+listOf("简单","普通","困难")[difficulty] else "双人对弈",if(cover)w*.34f else w/2,statusY+u*.035f,p)
+  if(cover){
+   val scale=layoutPrefs.getFloat("${layoutProfile}_actions_scale",1f).coerceIn(.65f,1.5f)
+   val cx=layoutPrefs.getFloat("${layoutProfile}_actions_x",.82f)*w
+   val cy=layoutPrefs.getFloat("${layoutProfile}_actions_y",.53f)*h
+   val bw=w*.235f*scale;val bh=(u*.105f).coerceIn(36f,54f)*scale;val gap=u*.045f*scale
+   undo=RectF(cx-bw/2,cy-bh-gap-bh/2,cx+bw/2,cy-gap-bh/2)
+   fresh=RectF(cx-bw/2,cy-bh/2,cx+bw/2,cy+bh/2)
+   menu=RectF(cx-bw/2,cy+bh/2+gap,cx+bw/2,cy+bh*1.5f+gap)
+   actionGroup=RectF(cx-bw/2,cy-bh-gap-bh/2,cx+bw/2,cy+bh*1.5f+gap)
+  }else{
+   val y=minOf(h*.88f,boardRect.bottom+u*.13f)
+   val bw=w*.25f;val bh=(u*.105f).coerceIn(36f,54f);val gap=w*.035f
+   undo=RectF(w/2-1.5f*bw-gap,y,w/2-.5f*bw-gap,y+bh)
+   fresh=RectF(w/2-.5f*bw,y,w/2+.5f*bw,y+bh)
+   menu=RectF(w/2+.5f*bw+gap,y,w/2+1.5f*bw+gap,y+bh)
+  }
   button(c,undo,"悔棋",moves.isNotEmpty());button(c,fresh,"新局",true);button(c,menu,"设置",true)
   if(settings) drawSettings(c,w,h,u)
+  if(layoutEditing){
+   p.color=fg;p.style=Paint.Style.STROKE;p.strokeWidth=2f
+   c.drawRoundRect(boardRect,5f,5f,p);if(cover)c.drawRoundRect(actionGroup,8f,8f,p)
+   p.style=Paint.Style.FILL
+   layoutDone=RectF(w*.73f,h*.025f,w*.96f,h*.09f);button(c,layoutDone,"完成",true)
+   p.textAlign=Paint.Align.CENTER;p.textSize=(u*.027f).coerceIn(11f,15f);p.color=fg
+   c.drawText("拖动棋盘/操作区；双指捏合缩放",w*.5f,h*.13f,p)
+  }
  }
 
  private fun drawBoard(c:Canvas,side:Float) {
@@ -123,10 +159,12 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
   val infoY=panel.top+panel.height()*.78f
   p.textSize=(u*.024f).coerceIn(10f,13f)
   c.drawText(if(mode==1)"你执黑棋先手，电脑执白棋" else "黑棋先手，双方轮流落子",w/2,infoY,p)
-  val by=panel.top+panel.height()*.84f;val cbw=panel.width()*.34f
-  home=RectF(w/2-cbw-6f,by,w/2-6f,by+bh);restart=RectF(w/2+6f,by,w/2+cbw+6f,by+bh)
+  val by=panel.top+panel.height()*.84f;val cbw=panel.width()*.27f;val cg=panel.width()*.025f
+  home=RectF(panel.left+panel.width()*.06f,by,panel.left+panel.width()*.06f+cbw,by+bh)
+  restart=RectF(home.right+cg,by,home.right+cg+cbw,by+bh)
+  layoutEditRect=RectF(restart.right+cg,by,restart.right+cg+cbw,by+bh)
   close=RectF(w*.75f,panel.top+5f,w*.89f,panel.top+panel.height()*.12f)
-  button(c,home,"返回选游戏",true);button(c,restart,"重新开始",true);button(c,close,"关闭",true)
+  button(c,home,"返回选游戏",true);button(c,restart,"重新开始",true);button(c,layoutEditRect,"布局调整",true);button(c,close,"关闭",true)
  }
 
  private fun place(r:Int,col:Int,who:Int=player){
@@ -201,10 +239,48 @@ class GomokuView(context:Context, private val onHome:()->Unit):View(context) {
  private fun newGame(){for(row in board)row.fill(0);moves.clear();player=1;winner=0;isDraw=false;last=null;winningLine=emptyList();settings=false;invalidate()}
 
  override fun onTouchEvent(e:MotionEvent):Boolean{
+  if(layoutEditing){
+   when(e.actionMasked){
+    MotionEvent.ACTION_DOWN->{
+     layoutDragTarget=when{boardRect.contains(e.x,e.y)->1;cover&&actionGroup.contains(e.x,e.y)->2;layoutDone.contains(e.x,e.y)->3;else->0}
+     if(layoutDragTarget==1){layoutDragOffsetX=e.x-boardRect.centerX();layoutDragOffsetY=e.y-boardRect.centerY()}
+     if(layoutDragTarget==2){layoutDragOffsetX=e.x-actionGroup.centerX();layoutDragOffsetY=e.y-actionGroup.centerY()}
+     return true
+    }
+    MotionEvent.ACTION_POINTER_DOWN->{
+     if(layoutDragTarget in 1..2&&e.pointerCount>=2){
+      val dx=e.getX(0)-e.getX(1);val dy=e.getY(0)-e.getY(1)
+      layoutPinchDistance=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(1f);layoutPinchTarget=layoutDragTarget
+      layoutPinchScale=layoutPrefs.getFloat("${layoutProfile}_"+if(layoutPinchTarget==1)"board_scale" else "actions_scale",1f)
+      layoutDragTarget=0
+     };return true
+    }
+    MotionEvent.ACTION_MOVE->{
+     if(layoutPinchTarget!=0&&e.pointerCount>=2){
+      val dx=e.getX(0)-e.getX(1);val dy=e.getY(0)-e.getY(1)
+      val scale=(layoutPinchScale*kotlin.math.sqrt(dx*dx+dy*dy)/layoutPinchDistance).coerceIn(.65f,1.5f)
+      val key=if(layoutPinchTarget==1)"board_scale" else "actions_scale"
+      layoutPrefs.edit().putFloat("${layoutProfile}_"+key,scale).apply();invalidate()
+     }else if(layoutDragTarget==1||layoutDragTarget==2){
+      val x=((e.x-layoutDragOffsetX)/width.coerceAtLeast(1)).coerceIn(.08f,.92f)
+      val y=((e.y-layoutDragOffsetY)/height.coerceAtLeast(1)).coerceIn(.20f,.82f)
+      val suffix=if(layoutDragTarget==1)"board" else "actions"
+      layoutPrefs.edit().putFloat("${layoutProfile}_"+suffix+"_x",x).putFloat("${layoutProfile}_"+suffix+"_y",y).apply();invalidate()
+     };return true
+    }
+    MotionEvent.ACTION_POINTER_UP->{layoutPinchTarget=0;return true}
+    MotionEvent.ACTION_UP->{
+     if(layoutDragTarget==3||layoutDone.contains(e.x,e.y)){layoutEditing=false}
+     layoutDragTarget=0;layoutPinchTarget=0;invalidate();return true
+    }
+    MotionEvent.ACTION_CANCEL->{layoutDragTarget=0;layoutPinchTarget=0;return true}
+   };return true
+  }
   if(e.action!=MotionEvent.ACTION_UP)return true
   if(settings){
    when{
     close.contains(e.x,e.y)->{settings=false;invalidate()}
+    layoutEditRect.contains(e.x,e.y)->{settings=false;layoutEditing=true;invalidate()}
     home.contains(e.x,e.y)->onHome()
     restart.contains(e.x,e.y)->newGame()
     else->{
