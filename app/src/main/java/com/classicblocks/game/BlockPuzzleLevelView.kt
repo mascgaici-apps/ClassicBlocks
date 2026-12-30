@@ -349,8 +349,8 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
                     val bottomCells=piece.cells.filter { it.first==lowestRow }
                     val gripCell=bottomCells.minBy { kotlin.math.abs(it.second+.5f-cols/2f) }
                     dragAnchorX=(gripCell.second+.5f)/cols.toFloat()
-                    // Four-cell clearance keeps the finger below the enlarged floating piece.
-                    dragAnchorY=(gripCell.first+5f)/rows.toFloat()
+                    // Three-cell clearance: one cell closer than the previous oversized offset.
+                    dragAnchorY=(gripCell.first+4f)/rows.toFloat()
                     dragging=true;updatePreview(e.x,e.y);invalidate();return true
                 }
                 return true
