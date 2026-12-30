@@ -54,6 +54,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private var currentDiscard:MTile?=null
  private var missingSuit=0
  private var aiMissingSuits=IntArray(4){Random.nextInt(0,3)}
+ private val wonSeats=mutableSetOf<Int>()
  private var message="选择地方麻将"
  private var winner=-1; private var round=0
  private val tileRects=mutableListOf<RectF>()
@@ -173,8 +174,9 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   for(s in 0..3){val maxV=if(s==3)7 else 9;if(s<3||rule.honors)for(v in 1..maxV)repeat(4){wall.add(MTile(s,v))}}
   wall.shuffle();hands=Array(4){mutableListOf()};discards=Array(4){mutableListOf()}
   repeat(13){for(seat in 0..3)hands[seat].add(wall.removeAt(wall.lastIndex))}
-  turn=0;drawn=false;selected=-1;winner=-1;aiMissingSuits=IntArray(4){if(it==0)missingSuit else Random.nextInt(0,3)};if(rule.blood){page=4;message="请选择定缺花色"}else{page=2;message="轮到你摸牌"};invalidate()
+  turn=0;drawn=false;selected=-1;winner=-1;wonSeats.clear();aiMissingSuits=IntArray(4){if(it==0)missingSuit else Random.nextInt(0,3)};if(rule.blood){page=4;message="请选择定缺花色"}else{page=2;message="轮到你摸牌"};invalidate()
  }
+ private fun nextActiveSeat(from:Int):Int{for(step in 1..4){val candidate=(from+step)%4;if(candidate !in wonSeats)return candidate};return from}
  private fun drawFor(seat:Int):Boolean{
   if(wall.isEmpty())return false
   hands[seat].add(wall.removeAt(wall.lastIndex));return true
@@ -202,7 +204,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   val requiredSuit=if(seat==0)missingSuit else aiMissingSuits[seat]
   if(rule.blood && hands[seat].any{it.suit==requiredSuit} && tile.suit!=requiredSuit){if(seat==0)message="定缺未打完，必须先打缺门牌";invalidate();return}
   discards[seat].add(tile);currentDiscard=tile
-  turn=(seat+1)%4;drawn=false
+  turn=nextActiveSeat(seat);drawn=false
   if(seat==0){message="你打出 ${tile.label()}";invalidate();postDelayed({aiTurn()},450)}else{message="电脑打出 ${tile.label()}";invalidate();postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}
  }
  private fun humanDraw(){
@@ -214,7 +216,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   if(page!=2||turn==0)return
   if(!drawFor(turn)){page=3;winner=-1;message="流局";invalidate();return}
   val h=hands[turn];sortHand(turn)
-  if(isWin(h)){winner=turn;page=3;message="电脑自摸胡牌";invalidate();return}
+  if(isWin(h,turn)){if(rule.blood){wonSeats.add(turn);message="电脑自摸胡牌";if(wonSeats.size>=3){winner=turn;page=3;invalidate();return};turn=nextActiveSeat(turn);invalidate();postDelayed({if(turn==0)humanDraw() else aiTurn()},450);return};winner=turn;page=3;message="电脑自摸胡牌";invalidate();return}
   // AI keeps pairs and sequences when possible; difficulty changes discard randomness.
   val counts=h.groupingBy{it.code}.eachCount()
   val requiredSuit=aiMissingSuits[turn]
@@ -254,7 +256,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    action=="exit"||action=="exitTable"->onExit()
    action=="draw"->{if(turn==0&&!drawn){if(wall.isEmpty()){page=3;winner=-1;message="流局"}else humanDraw()}else message="现在不能摸牌"}
    action=="discard"->{if(turn==0&&drawn&&selected>=0)discard(0,selected)else message="请先摸牌并选择要打出的牌"}
-   action=="win"->{if(turn==0&&drawn&&isWin(hands[0])){winner=0;page=3;message="自摸胡牌！"}else message="当前手牌还不能胡牌"}
+   action=="win"->{if(turn==0&&drawn&&isWin(hands[0],0)){if(rule.blood){wonSeats.add(0);message="你自摸胡牌！";if(wonSeats.size>=3){winner=0;page=3}else{turn=nextActiveSeat(0);drawn=false;postDelayed({if(turn==0)humanDraw() else aiTurn()},450)}}else{winner=0;page=3;message="自摸胡牌！"}}else message="当前手牌还不能胡牌"}
    action=="again"->startGame()
   }
   invalidate();performClick();return true
