@@ -14,7 +14,7 @@ class MainActivity:Activity(){
   "2048"->{currentGame="2048";setContentView(Game2048View(this){showSelect()})}
   "army"->{currentGame="army";setContentView(ArmyChessView(this){showSelect()})}
   "xiangqi"->{currentGame="xiangqi";setContentView(XiangqiView(this){showSelect()})}
-  "blockpuzzle"->{currentGame="blockpuzzle";setContentView(BlockPuzzleModeView(this,{mode->if(mode=="level")setContentView(BlockPuzzleLevelView(this){showSelect()})else if(mode=="classic_easy"||mode=="classic_normal"||mode=="classic_hard")setContentView(BlockPuzzleView(this,"classic",mode.removePrefix("classic_")){showSelect()})else setContentView(BlockPuzzleView(this,mode,"normal"){showSelect()})},{showSelect()}))}
+  "blockpuzzle"->{currentGame="blockpuzzle";setContentView(BlockPuzzleModeView(this,{mode->when(mode){"classic"->setContentView(BlockPuzzleView(this,"classic","hard"){showSelect()});"level"->setContentView(BlockPuzzleLevelView(this){showSelect()});else->setContentView(BlockPuzzleView(this,mode,"hard"){showSelect()})}},{showSelect()}))}
   "platformer"->{currentGame="platformer";setContentView(PlatformAdventureView(this){showSelect()})}
   "doudizhu"->{currentGame="doudizhu";setContentView(DouDiZhuView(this){showSelect()})}
  }})}
