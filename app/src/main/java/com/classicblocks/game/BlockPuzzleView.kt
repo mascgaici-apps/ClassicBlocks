@@ -179,17 +179,19 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         layoutProfile = if (cover) "cover" else "inner"
         if (cover) {
             // Cover screen: board above and pieces below, ideal for one-thumb dragging.
-            cell = (min((w - 28f*d)/10f, (h*.54f)/10f) * prefs.getFloat("cover_board_scale",1f).coerceIn(.72f,1.35f)).coerceAtLeast(6f*d)
+            // Slightly enlarge the cover board so the landing preview is easier to read.
+            cell = (min((w - 24f*d)/10f, (h*.61f)/10f) * prefs.getFloat("cover_board_scale",1f).coerceIn(.72f,1.35f)).coerceAtLeast(6f*d)
             val defaultLeft = (w-cell*10f)/2f
-            val defaultTop = h*.085f
+            val defaultTop = h*.055f
             val boardCx = prefs.getFloat("cover_board_x",.5f)*w
             val boardCy = prefs.getFloat("cover_board_y",(defaultTop+cell*5f)/h)*h
             val bl = if(prefs.contains("cover_board_x")) boardCx-cell*5f else defaultLeft
             val bt = if(prefs.contains("cover_board_y")) boardCy-cell*5f else defaultTop
             boardRect = RectF(bl,bt,bl+cell*10f,bt+cell*10f)
             val scale = prefs.getFloat("cover_tray_scale",1f).coerceIn(.65f,1.5f)
-            val gw=(w-20f*d)*scale; val gh=h*.19f*scale
-            val gcx=prefs.getFloat("cover_tray_x",.5f)*w; val gcy=prefs.getFloat("cover_tray_y",.82f)*h
+            // Slightly smaller tray pieces leave a comfortable thumb travel zone.
+            val gw=(w-24f*d)*scale; val gh=h*.16f*scale
+            val gcx=prefs.getFloat("cover_tray_x",.5f)*w; val gcy=prefs.getFloat("cover_tray_y",.825f)*h
             trayGroupRect=RectF(gcx-gw/2f,gcy-gh/2f,gcx+gw/2f,gcy+gh/2f)
             for(i in 0..2){val sw=gw/3f;trayRects[i]=RectF(trayGroupRect.left+i*sw+2f*d,trayGroupRect.top,trayGroupRect.left+(i+1)*sw-2f*d,trayGroupRect.bottom)}
             settingsRect.set(w*.79f,h*.018f,w*.98f,h*.075f)
@@ -454,8 +456,10 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                     val trayUnit=min(min(box.width()/(cols+1.0f),box.height()/(rows+1.0f)),27f*d)
                     val pieceLeft=box.centerX()-cols*trayUnit/2f
                     val pieceTop=box.centerY()-rows*trayUnit/2f
-                    dragAnchorX=((event.x-pieceLeft)/(cols*trayUnit)).coerceIn(0f,1f)
-                    dragAnchorY=((event.y-pieceTop)/(rows*trayUnit)).coerceIn(0f,1f)
+                    // The fingertip grips the bottom-center edge of the piece.
+                    // This lifts the dragged shape above the thumb instead of hiding it.
+                    dragAnchorX=0.5f
+                    dragAnchorY=1f
                     dragging=true
                     updateLandingPreview(event.x,event.y)
                     postInvalidateOnAnimation()
