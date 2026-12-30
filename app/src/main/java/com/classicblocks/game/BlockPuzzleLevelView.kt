@@ -283,7 +283,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         val p=pieces.getOrNull(selected)
         if(p==null){preview=null;return}
         val (rows,cols)=dims(p)
-        val dragUnit=min(cell*.96f,34f*d)
+        val dragUnit=cell*.96f
         val centerX=x+(0.5f-dragAnchorX)*cols*dragUnit
         val centerY=y+(0.5f-dragAnchorY)*rows*dragUnit
         if(!boardRect.contains(centerX,centerY)){preview=null;return}
