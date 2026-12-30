@@ -85,11 +85,20 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   for(other in 0..3)if(other!=seat && other !in wonSeats)addTransfer(other,seat,points,kind)
  }
  private fun settleWin(winners:List<Int>,source:Int,kind:String){
+  val unique=winners.distinct().filter{it in 0..3}
   val points=if(kind.contains("杠上")||kind=="抢杠胡")2 else 1
-  winners.distinct().forEach{winnerSeat->
-   if(source in 0..3 && source!=winnerSeat)addTransfer(source,winnerSeat,points,kind)
-   else for(other in 0..3)if(other!=winnerSeat && other !in winners)addTransfer(other,winnerSeat,points,kind)
+  val payers=(0..3).filter{it !in wonSeats && it !in unique}
+  unique.forEach{winnerSeat->
+   if(source in payers && source!=winnerSeat)addTransfer(source,winnerSeat,points,kind)
+   else payers.filter{it!=winnerSeat}.forEach{addTransfer(it,winnerSeat,points,kind)}
   }
+  resultReason=kind
+ }
+ private fun settleBloodWinners(winners:List<Int>,source:Int,kind:String){
+  val fresh=winners.distinct().filter{it in 0..3 && it !in wonSeats}
+  if(fresh.isEmpty())return
+  settleWin(fresh,source,kind)
+  wonSeats.addAll(fresh)
   resultReason=kind
  }
  private fun finishDraw(reason:String){
@@ -188,7 +197,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   if(page==3){
    text(c,when(winner){0->"你胡牌了！"; -1->resultReason; else->"电脑胡牌"},w/2,h*.76f,u*.05f)
    text(c,"本局结算 · $resultReason",w/2,h*.805f,u*.024f,Color.GRAY)
-   val rowY=h*.835f
+   settlementLog.takeLast(2).forEachIndexed{i,line->text(c,line,w/2,h*(.825f+i*.018f),u*.016f,Color.GRAY)}
+   val rowY=h*.87f
    for(seat in 0..3){
     val xx=w*(.13f+seat*.247f)
     text(c,seatName(seat),xx,rowY,u*.021f,Color.LTGRAY)
@@ -400,7 +410,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
     if(0 in ronSeats){
      turn=0;message="电脑打出 ${tile.label()} · 多家可胡，你可以胡牌或过";invalidate();return
     }
-    wonSeats.addAll(ronSeats);winner=ronSeats.last()
+    settleBloodWinners(ronSeats,discarder,if(lastDiscardWasKongDraw)"杠上炮" else "点炮");winner=ronSeats.last()
     if(wonSeats.size>=3){page=3;message="血战结束，三家已胡牌";invalidate();return}
     pendingClaimTile=null;pendingClaimSeat=-1;pendingRonSeats.clear()
     turn=nextActiveSeat(discarder);drawn=false;selfDrawEligible=false;message="电脑放铳，血战继续";invalidate()
@@ -484,13 +494,13 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private fun aiTurn(){
   if(page!=2||turn==0)return
   if(!drawn){
-   if(!drawFor(turn)){page=3;winner=-1;message="流局";invalidate();return}
+   if(!drawFor(turn)){finishDraw("流局");invalidate();return}
    drawn=true;selfDrawEligible=true
   }
   val seat=turn;val h=hands[seat];sortHand(seat)
   if(selfDrawEligible&&isWin(h,seat)){
    if(rule.blood){
-    wonSeats.add(seat);message="电脑自摸胡牌"
+    settleBloodWinners(listOf(seat),-1,if(lastDrawWasKong)"杠上开花" else "自摸");message="电脑自摸胡牌"
     if(wonSeats.size>=3){winner=seat;page=3;invalidate();return}
     turn=nextActiveSeat(seat);drawn=false;invalidate()
     postDelayed({if(turn==0)humanDraw() else aiTurn()},450);return
@@ -514,8 +524,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    val robbers=(1..3).map{(seat+it)%4}.filter{it !in wonSeats&&canRon(tile,it)}
    if(robbers.isNotEmpty()){
     if(0 in robbers){pendingAddedKongSeat=seat;pendingAddedKongIndex=exposedPong;pendingAddedKongTile=tile;pendingRonSeats=robbers.filter{it!=0}.toMutableList();pendingClaimTile=tile;pendingClaimSeat=seat;turn=0;drawn=false;selfDrawEligible=false;message="电脑准备加杠 ${tile.label()} · 你可以抢杠胡或过";invalidate();return}
-    if(rule.blood){wonSeats.addAll(robbers);if(wonSeats.size>=3){winner=robbers.last();page=3;message="抢杠胡，血战结束";invalidate();return}else{turn=nextActiveSeat(seat);drawn=false;selfDrawEligible=false;message="电脑抢杠胡，血战继续";invalidate();postDelayed({if(turn==0)humanDraw() else aiTurn()},400);return}}
-    winner=robbers.first();page=3;message="电脑抢杠胡";invalidate();return
+    if(rule.blood){settleBloodWinners(robbers,seat,"抢杠胡");if(wonSeats.size>=3){winner=robbers.last();page=3;message="抢杠胡，血战结束";invalidate();return}else{turn=nextActiveSeat(seat);drawn=false;selfDrawEligible=false;message="电脑抢杠胡，血战继续";invalidate();postDelayed({if(turn==0)humanDraw() else aiTurn()},400);return}}
+    winner=robbers.first();settleWin(listOf(winner),seat,"抢杠胡");page=3;message="电脑抢杠胡";invalidate();return
    }
    h.remove(tile)
    openMelds[seat][exposedPong]=listOf(meld[0],meld[1],meld[2],tile)
@@ -559,14 +569,14 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    action=="difficulty"->{difficulty=(difficulty+1)%3}
    action=="backRegions"->page=0
    action=="exit"||action=="exitTable"->onExit()
-   action=="claimWin"->{val t=pendingClaimTile;val source=pendingClaimSeat;if(t!=null&&turn==0&&canRon(t,0)){if(pendingAddedKongTile!=null){if(rule.blood){wonSeats.addAll(pendingRonSeats);wonSeats.add(0);pendingRonSeats.clear();pendingClaimTile=null;pendingClaimSeat=-1;pendingAddedKongTile=null;if(wonSeats.size>=3){winner=0;page=3;message="抢杠胡，血战结束"}else{turn=nextActiveSeat(source);drawn=false;selfDrawEligible=false;message="你抢杠胡牌，血战继续";postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}}else{winner=0;settleWin(listOf(0),source,"抢杠胡");page=3;message="抢杠胡牌！";pendingClaimTile=null;pendingClaimSeat=-1;pendingAddedKongTile=null}}else if(rule.blood){wonSeats.addAll(pendingRonSeats);wonSeats.add(0);winner=0;pendingClaimTile=null;pendingClaimSeat=-1;pendingRonSeats.clear();if(wonSeats.size>=3){page=3;message="血战结束，三家已胡牌"}else{turn=if(source in 0..3)nextActiveSeat(source) else nextActiveSeat(0);drawn=false;message="你胡牌了，血战继续";postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}}else{winner=0;settleWin(listOf(0),source,if(lastDiscardWasKongDraw)"杠上炮" else "点炮");page=3;message="你胡牌了！";pendingClaimTile=null;pendingClaimSeat=-1}}else message="当前不能胡牌"}
+   action=="claimWin"->{val t=pendingClaimTile;val source=pendingClaimSeat;if(t!=null&&turn==0&&canRon(t,0)){if(pendingAddedKongTile!=null){if(rule.blood){settleBloodWinners(pendingRonSeats+0,source,"抢杠胡");pendingRonSeats.clear();pendingClaimTile=null;pendingClaimSeat=-1;pendingAddedKongTile=null;if(wonSeats.size>=3){winner=0;page=3;message="抢杠胡，血战结束"}else{turn=nextActiveSeat(source);drawn=false;selfDrawEligible=false;message="你抢杠胡牌，血战继续";postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}}else{winner=0;settleWin(listOf(0),source,"抢杠胡");page=3;message="抢杠胡牌！";pendingClaimTile=null;pendingClaimSeat=-1;pendingAddedKongTile=null}}else if(rule.blood){settleBloodWinners(pendingRonSeats+0,source,if(lastDiscardWasKongDraw)"杠上炮" else "点炮");winner=0;pendingClaimTile=null;pendingClaimSeat=-1;pendingRonSeats.clear();if(wonSeats.size>=3){page=3;message="血战结束，三家已胡牌"}else{turn=if(source in 0..3)nextActiveSeat(source) else nextActiveSeat(0);drawn=false;message="你胡牌了，血战继续";postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}}else{winner=0;settleWin(listOf(0),source,if(lastDiscardWasKongDraw)"杠上炮" else "点炮");page=3;message="你胡牌了！";pendingClaimTile=null;pendingClaimSeat=-1}}else message="当前不能胡牌"}
    action=="claimKong"->{val t=pendingClaimTile;val source=pendingClaimSeat;if(t!=null&&turn==0&&canKong(t)){repeat(3){val i=hands[0].indexOfFirst{it.code==t.code};if(i>=0)hands[0].removeAt(i)};if(source in 0..3&&discards[source].isNotEmpty())discards[source].removeAt(discards[source].lastIndex);openMelds[0].add(listOf(t,t,t,t));settleKong(0,"明杠",source);pendingClaimTile=null;pendingClaimSeat=-1;if(!drawFor(0)){finishDraw("杠后流局")}else{lastDrawWasKong=true;drawn=true;selfDrawEligible=true;sortHand(0);selected=hands[0].lastIndex;message="杠牌成功，已补牌，请打出一张牌"}}else message="当前不能杠"}
    action=="claimPong"->{val t=pendingClaimTile;val source=pendingClaimSeat;if(t!=null&&turn==0&&canPong(t)){repeat(2){val i=hands[0].indexOfFirst{it.code==t.code};if(i>=0)hands[0].removeAt(i)};if(source in 0..3&&discards[source].isNotEmpty())discards[source].removeAt(discards[source].lastIndex);openMelds[0].add(listOf(t,t,t));pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;selfDrawEligible=false;sortHand(0);selected=hands[0].lastIndex;message="碰牌成功，请打出一张牌"}else message="当前不能碰"}
    action=="claimChi"->{val t=pendingClaimTile;val source=pendingClaimSeat;val opts=if(t!=null)chiOptions(t) else emptyList();if(t!=null&&opts.isNotEmpty()){val pair=opts.first();pair.forEach{v->val i=hands[0].indexOfFirst{it.code==v.code};if(i>=0)hands[0].removeAt(i)};if(source in 0..3&&discards[source].isNotEmpty())discards[source].removeAt(discards[source].lastIndex);openMelds[0].add(listOf(t)+pair);pendingClaimTile=null;pendingClaimSeat=-1;drawn=true;selfDrawEligible=false;sortHand(0);selected=hands[0].lastIndex;message="吃牌成功，请打出一张牌"}else message="当前不能吃"}
-   action=="passClaim"->{val source=pendingClaimSeat;if(pendingAddedKongTile!=null){val kongSeat=pendingAddedKongSeat;val kongIndex=pendingAddedKongIndex;val tile=pendingAddedKongTile!!;if(rule.blood)wonSeats.addAll(pendingRonSeats);pendingRonSeats.clear();pendingClaimTile=null;pendingClaimSeat=-1;pendingAddedKongSeat=-1;pendingAddedKongIndex=-1;pendingAddedKongTile=null;if(rule.blood&&wonSeats.size>=3){page=3;winner=wonSeats.last();message="抢杠胡后血战结束"}else{completeAddedKong(kongSeat,kongIndex,tile)}}else{if(rule.blood&&pendingRonSeats.isNotEmpty()){wonSeats.addAll(pendingRonSeats);winner=pendingRonSeats.last();pendingRonSeats.clear()};pendingClaimTile=null;pendingClaimSeat=-1;if(rule.blood&&wonSeats.size>=3){page=3;message="血战结束，三家已胡牌"}else{turn=if(source in 0..3)nextActiveSeat(source) else turn;drawn=false;message="已过牌，血战继续";postDelayed({if(turn==0)humanDraw() else aiTurn()},300)}}}
-   action=="selfKong"->{if(turn==0&&drawn&&selfDrawEligible){val h=hands[0];val four=h.groupingBy{it.code}.eachCount().entries.firstOrNull{it.value==4};if(four!=null){val tile=h.first{it.code==four.key};repeat(4){val i=h.indexOfFirst{it.code==four.key};if(i>=0)h.removeAt(i)};openMelds[0].add(listOf(tile,tile,tile,tile));settleKong(0,"暗杠");if(!drawFor(0)){finishDraw("杠后流局")}else{lastDrawWasKong=true;drawn=true;selfDrawEligible=true;sortHand(0);selected=hands[0].lastIndex;message="暗杠成功，已补牌"}}else{val idx=openMelds[0].indexOfFirst{meld->meld.size==3&&h.any{it.code==meld.first().code}};if(idx>=0){val tile=h.first{it.code==openMelds[0][idx].first().code};val robbers=(1..3).map{it}.filter{canRon(tile,it)};if(robbers.isNotEmpty()){if(rule.blood){wonSeats.addAll(robbers);if(wonSeats.size>=3){winner=robbers.last();page=3;message="抢杠胡，血战结束"}else{turn=nextActiveSeat(0);drawn=false;selfDrawEligible=false;message="电脑抢杠胡，血战继续";postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}}else{winner=robbers.first();page=3;message="电脑抢杠胡"}}else completeAddedKong(0,idx,tile)}else message="没有可杠的牌"}}else message="当前不能杠牌"}
+   action=="passClaim"->{val source=pendingClaimSeat;if(pendingAddedKongTile!=null){val kongSeat=pendingAddedKongSeat;val kongIndex=pendingAddedKongIndex;val tile=pendingAddedKongTile!!;if(rule.blood)settleBloodWinners(pendingRonSeats,kongSeat,"抢杠胡");pendingRonSeats.clear();pendingClaimTile=null;pendingClaimSeat=-1;pendingAddedKongSeat=-1;pendingAddedKongIndex=-1;pendingAddedKongTile=null;if(rule.blood&&wonSeats.size>=3){page=3;winner=wonSeats.last();message="抢杠胡后血战结束"}else{completeAddedKong(kongSeat,kongIndex,tile)}}else{if(rule.blood&&pendingRonSeats.isNotEmpty()){settleBloodWinners(pendingRonSeats,source,if(lastDiscardWasKongDraw)"杠上炮" else "点炮");winner=pendingRonSeats.last();pendingRonSeats.clear()};pendingClaimTile=null;pendingClaimSeat=-1;if(rule.blood&&wonSeats.size>=3){page=3;message="血战结束，三家已胡牌"}else{turn=if(source in 0..3)nextActiveSeat(source) else turn;drawn=false;message="已过牌，血战继续";postDelayed({if(turn==0)humanDraw() else aiTurn()},300)}}}
+   action=="selfKong"->{if(turn==0&&drawn&&selfDrawEligible){val h=hands[0];val four=h.groupingBy{it.code}.eachCount().entries.firstOrNull{it.value==4};if(four!=null){val tile=h.first{it.code==four.key};repeat(4){val i=h.indexOfFirst{it.code==four.key};if(i>=0)h.removeAt(i)};openMelds[0].add(listOf(tile,tile,tile,tile));settleKong(0,"暗杠");if(!drawFor(0)){finishDraw("杠后流局")}else{lastDrawWasKong=true;drawn=true;selfDrawEligible=true;sortHand(0);selected=hands[0].lastIndex;message="暗杠成功，已补牌"}}else{val idx=openMelds[0].indexOfFirst{meld->meld.size==3&&h.any{it.code==meld.first().code}};if(idx>=0){val tile=h.first{it.code==openMelds[0][idx].first().code};val robbers=(1..3).map{it}.filter{it !in wonSeats && canRon(tile,it)};if(robbers.isNotEmpty()){if(rule.blood){settleBloodWinners(robbers,0,"抢杠胡");if(wonSeats.size>=3){winner=robbers.last();page=3;message="抢杠胡，血战结束"}else{turn=nextActiveSeat(0);drawn=false;selfDrawEligible=false;message="电脑抢杠胡，血战继续";postDelayed({if(turn==0)humanDraw() else aiTurn()},400)}}else{winner=robbers.first();settleWin(listOf(winner),0,"抢杠胡");page=3;message="电脑抢杠胡"}}else completeAddedKong(0,idx,tile)}else message="没有可杠的牌"}}else message="当前不能杠牌"}
    action=="discard"->{if(turn==0&&drawn&&selected>=0)discard(0,selected)else message="请先摸牌并选择要打出的牌"}
-   action=="win"->{if(turn==0&&drawn&&selfDrawEligible&&isWin(hands[0],0)){if(rule.blood){wonSeats.add(0);message="你自摸胡牌！";if(wonSeats.size>=3){winner=0;page=3}else{turn=nextActiveSeat(0);drawn=false;selfDrawEligible=false;postDelayed({if(turn==0)humanDraw() else aiTurn()},450)}}else{winner=0;settleWin(listOf(0),-1,if(lastDrawWasKong)"杠上开花" else "自摸");page=3;message="自摸胡牌！"}}else message="当前手牌还不能胡牌"}
+   action=="win"->{if(turn==0&&drawn&&selfDrawEligible&&isWin(hands[0],0)){if(rule.blood){settleBloodWinners(listOf(0),-1,if(lastDrawWasKong)"杠上开花" else "自摸");message="你自摸胡牌！";if(wonSeats.size>=3){winner=0;page=3}else{turn=nextActiveSeat(0);drawn=false;selfDrawEligible=false;postDelayed({if(turn==0)humanDraw() else aiTurn()},450)}}else{winner=0;settleWin(listOf(0),-1,if(lastDrawWasKong)"杠上开花" else "自摸");page=3;message="自摸胡牌！"}}else message="当前手牌还不能胡牌"}
    action=="again"->startGame()
   }
   invalidate();performClick();return true
