@@ -194,7 +194,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
     text(c,seatName(seat),xx,rowY,u*.021f,Color.LTGRAY)
     val delta=roundDelta[seat]
     text(c,(if(delta>0)"+" else "")+delta,xx,rowY+20*d,u*.025f,if(delta>0)Color.LTGRAY else if(delta<0)Color.GRAY else Color.DKGRAY)
-    text(c,"总分 ${scores[seat]}",xx,rowY+38*d,u*.017f,Color.GRAY,false)
+    text(c,"总分 ${scores[seat]}",xx,rowY+38*d,u*.017f,Color.GRAY,Paint.Align.CENTER,false)
    }
    btn(c,"again","再来一局",RectF(w*.27f,h*.925f,w*.73f,h*.925f+36*d))
   }else if(pendingClaimTile!=null && turn==0){
