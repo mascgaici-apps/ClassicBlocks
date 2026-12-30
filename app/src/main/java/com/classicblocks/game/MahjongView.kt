@@ -270,17 +270,17 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private fun isWin(hand:List<MTile>,seat:Int=0):Boolean{
   val requiredSuit=if(seat==0)missingSuit else aiMissingSuits[seat]
   if(rule.blood && hand.any{it.suit==requiredSuit})return false
-  if(hand.size%3!=2)return false
+  if(hand.size%3!=2 || openMelds[seat].size>4)return false
   val counts=IntArray(40);hand.forEach{counts[it.code]++}
   if(rule.sevenPairs&&hand.size==14&&counts.sumOf{it/2}==7&&counts.all{it==0||it==2||it==4})return true
   fun meld(a:IntArray):Boolean{
    val i=(1 until a.size).firstOrNull{a[it]>0}?:return true
-   if(a[i]>=3){a[i]-=3;if(meld(a))return true;a[i]+=3}
+   if(a[i]>=3){a[i]-=3;if(meld(a,needed-1))return true;a[i]+=3}
    val suit=i/10;val v=i%10
    if(suit<3&&v<=7&&a[i+1]>0&&a[i+2]>0){a[i]--;a[i+1]--;a[i+2]--;if(meld(a))return true;a[i]++;a[i+1]++;a[i+2]++}
    return false
   }
-  for(i in counts.indices)if(counts[i]>=2){counts[i]-=2;if(meld(counts))return true;counts[i]+=2}
+  for(i in counts.indices)if(counts[i]>=2){counts[i]-=2;if(meld(counts,4-openMelds[seat].size))return true;counts[i]+=2}
   return false
  }
  private fun canPong(tile:MTile):Boolean=hands[0].count{it.code==tile.code}>=2\n private fun chiOptions(tile:MTile):List<List<MTile>>{\n  if(tile.suit>=3 || pendingClaimSeat!=3)return emptyList()\n  val values=hands[0].filter{it.suit==tile.suit}.map{it.value}.toSet();val out=mutableListOf<List<MTile>>()\n  for(start in (tile.value-2).coerceAtLeast(1)..tile.value.coerceAtMost(7)){\n   val pair=(start..start+2).filter{it!=tile.value};if(pair.all{it in values})out.add(pair.map{v->MTile(tile.suit,v)})\n  };return out\n }\n private fun discard(seat:Int,index:Int){
