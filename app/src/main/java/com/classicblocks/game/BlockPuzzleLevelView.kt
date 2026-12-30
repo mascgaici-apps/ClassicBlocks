@@ -26,8 +26,10 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     private val next = RectF()
     private var pieces: MutableList<Piece?> = MutableList(3) { Piece(listOf(0 to 0)) }
     private var level = prefs.getInt("unlocked_level", 1).coerceIn(1, 50)
-    private var collected = 0
-    private var target = 2
+    private val goalTypes = mutableListOf<Int>()
+    private val goalTargets = linkedMapOf<Int, Int>()
+    private val collectedByType = linkedMapOf<Int, Int>()
+    private var markRandom: Random = Random(0)
     private var score = 0
     private var selected = -1
     private var dragging = false
@@ -98,18 +100,30 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
 
     private fun loadLevel() {
         for (r in 0..9) { board[r].fill(false); marks[r].fill(0) }
-        collected = 0
-        target = when { level <= 5 -> 2; level <= 15 -> 3; level <= 30 -> 4; else -> 5 + (level - 31) / 10 }
-        // Each stage has a distinct, reproducible starting layout. The lower
-        // rows contain marked blocks; clearing their row or column collects them.
+        // Each level has 1-3 separate symbol goals; counts scale with difficulty.
         val random = Random(level * 7919)
+        markRandom = random
+        goalTypes.clear(); goalTargets.clear(); collectedByType.clear()
+        val availableTypes = (1..5).shuffled(random)
+        val goalCount = when { level <= 5 -> 1; level <= 15 -> 2; else -> random.nextInt(2, 4) }
+        val countRange = when {
+            level <= 5 -> 20..55
+            level <= 15 -> 30..100
+            level <= 30 -> 45..150
+            else -> 60..200
+        }
+        availableTypes.take(goalCount).forEach { type ->
+            goalTypes.add(type)
+            goalTargets[type] = random.nextInt(countRange.first, countRange.last + 1)
+            collectedByType[type] = 0
+        }
         val density = when { level <= 10 -> 4; level <= 25 -> 5; else -> 6 }
         for (r in 5..9) {
             for (c in 0..9) {
                 val keep = (c + r + level) % 10 < density
                 if (keep) {
                     board[r][c] = true
-                    if (random.nextInt(100) < 38) marks[r][c] = 1 + random.nextInt(3)
+                    if (random.nextInt(100) < 58) marks[r][c] = goalTypes.random(random)
                 }
             }
         }
@@ -117,7 +131,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         if (level >= 6) repeat((level / 6).coerceAtMost(5)) {
             val r = random.nextInt(1, 5); val c = random.nextInt(10)
             board[r][c] = true
-            if (random.nextBoolean()) marks[r][c] = 1 + random.nextInt(3)
+            if (random.nextInt(100) < 58) marks[r][c] = goalTypes.random(random)
         }
         pieces = MutableList(3) { Piece(shapesForLevel().random(random)) }
         selected = -1; dragging = false; preview = null
@@ -134,7 +148,11 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     private fun place(index: Int, row: Int, col: Int) {
         val p = pieces.getOrNull(index) ?: return
         if (lineClearActive || !fits(p,row,col)) return
-        p.cells.forEach { (r,c) -> board[row+r][col+c] = true }
+        p.cells.forEach { (r,c) ->
+            board[row+r][col+c] = true
+            // New blocks can carry this level's target symbols too.
+            marks[row+r][col+c] = if (markRandom.nextInt(100) < 62) goalTypes.random(markRandom) else 0
+        }
         val rows = (0..9).filter { r -> (0..9).all { c -> board[r][c] } }
         val cols = (0..9).filter { c -> (0..9).all { r -> board[r][c] } }
         if (rows.isNotEmpty() || cols.isNotEmpty()) {
@@ -145,23 +163,35 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     }
 
     private fun completeLineClear() {
-        val gained = clearingRows.sumOf { r -> (0..9).count { c -> marks[r][c] > 0 } } +
-            clearingCols.sumOf { c -> (0..9).count { r -> marks[r][c] > 0 && r !in clearingRows } }
+        val gainedByType = linkedMapOf<Int, Int>()
+        clearingRows.forEach { r -> for (c in 0..9) {
+            val type = marks[r][c]
+            if (type > 0) gainedByType[type] = (gainedByType[type] ?: 0) + 1
+        } }
+        clearingCols.forEach { c -> for (r in 0..9) if (r !in clearingRows) {
+            val type = marks[r][c]
+            if (type > 0) gainedByType[type] = (gainedByType[type] ?: 0) + 1
+        } }
         clearingRows.forEach { r -> for(c in 0..9){board[r][c]=false;marks[r][c]=0} }
         clearingCols.forEach { c -> for(r in 0..9){board[r][c]=false;marks[r][c]=0} }
         val index=pendingPieceIndex
         val lineCount=clearingRows.size+clearingCols.size
         clearingRows=IntArray(0);clearingCols=IntArray(0);pendingPieceIndex=-1
         lineClearActive=false;lineClearPhase=0
-        finishPlacement(index,lineCount,gained)
+        finishPlacement(index,lineCount,gainedByType)
     }
 
-    private fun finishPlacement(index:Int,lineCount:Int,gained:Int) {
+    private fun goalsComplete() = goalTargets.all { (type, amount) -> (collectedByType[type] ?: 0) >= amount }
+
+    private fun finishPlacement(index:Int,lineCount:Int,gainedByType:Map<Int,Int>) {
         val p=pieces.getOrNull(index) ?: return
-        collected+=gained
+        gainedByType.forEach { (type, amount) ->
+            if (type in goalTargets) collectedByType[type] = (collectedByType[type] ?: 0) + amount
+        }
+        val gained = gainedByType.values.sum()
         score+=p.cells.size+lineCount*10+gained*5
         pieces[index]=null;selected=-1;dragging=false;preview=null
-        if(collected>=target) prefs.edit().putInt("unlocked_level",max(prefs.getInt("unlocked_level",1),(level+1).coerceAtMost(50))).apply()
+        if(goalsComplete()) prefs.edit().putInt("unlocked_level",max(prefs.getInt("unlocked_level",1),(level+1).coerceAtMost(50))).apply()
         else if(pieces.all{it==null}) pieces=MutableList(3){Piece(shapesForLevel().random())}
         invalidate()
     }
@@ -191,8 +221,12 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         paint.textSize=min(w,h)*.062f
         c.drawText("方块闯关",w/2f,32f*d,paint)
         paint.typeface=Paint().typeface;paint.textSize=12f*d;paint.color=Color.GRAY
-        c.drawText("第 $level / 50 关    收集 $collected / $target 个图案",w/2f,53f*d,paint)
-        c.drawText("◆ 钻石    ♥ 桃心    ★ 星星",w/2f,70f*d,paint)
+        c.drawText("第 $level / 50 关",w/2f,53f*d,paint)
+        paint.textSize = if (goalTypes.size >= 3) 9f*d else 10.5f*d
+        val goalLine = goalTypes.joinToString("   ") { type ->
+            "${goalLabel(type)} ${collectedByType[type] ?: 0}/${goalTargets[type] ?: 0}"
+        }
+        c.drawText(goalLine,w/2f,70f*d,paint)
         paint.color=Color.rgb(25,25,25);c.drawRoundRect(boardRect,6f*d,6f*d,paint)
         for(r in 0..9) for(col in 0..9) {
             val x=boardRect.left+col*cell;val y=boardRect.top+r*cell
@@ -224,13 +258,13 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
             }
         }
         drawButton(c,home,"返回");drawButton(c,restart,"重开")
-        val won=collected>=target
+        val won=goalsComplete()
         val lost=!won&&!anyMove()
         if(won||lost) {
             paint.color=0xBB000000.toInt();c.drawRect(0f,0f,w,h,paint)
             paint.color=Color.LTGRAY;paint.textAlign=Paint.Align.CENTER;paint.textSize=25f*d
             c.drawText(if(won)"本关完成！" else "挑战失败",w/2f,h*.48f,paint)
-            paint.textSize=14f*d;c.drawText(if(won)"已收集 $collected 个图案" else "棋盘已放不下新的方块",w/2f,h*.52f,paint)
+            paint.textSize=14f*d;c.drawText(if(won)"所有图案目标均已完成" else "棋盘已放不下新的方块",w/2f,h*.52f,paint)
             if(won) drawButton(c,next,if(level>=50)"完成全部关卡" else "下一关")
             else drawButton(c,restart,"重新挑战")
         }
@@ -260,11 +294,15 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         when(type) {
             1 -> { path.moveTo(cx,cy-radius);path.lineTo(cx+radius,cy);path.lineTo(cx,cy+radius);path.lineTo(cx-radius,cy);path.close() }
             2 -> { path.moveTo(cx,cy+radius*.88f);path.cubicTo(cx-radius*1.55f,cy-radius*.10f,cx-radius*.95f,cy-radius*1.35f,cx,cy-radius*.48f);path.cubicTo(cx+radius*.95f,cy-radius*1.35f,cx+radius*1.55f,cy-radius*.10f,cx,cy+radius*.88f);path.close() }
-            else -> { for(i in 0 until 10){val angle=(-Math.PI/2.0+i*Math.PI/5.0).toFloat();val rr=if(i%2==0)radius else radius*.43f;val x=cx+kotlin.math.cos(angle)*rr;val y=cy+kotlin.math.sin(angle)*rr;if(i==0)path.moveTo(x,y)else path.lineTo(x,y)};path.close() }
+            3 -> { for(i in 0 until 8){val angle=(-Math.PI/2.0+i*Math.PI/4.0).toFloat();val rr=if(i%2==0)radius else radius*.28f;val x=cx+kotlin.math.cos(angle)*rr;val y=cy+kotlin.math.sin(angle)*rr;if(i==0)path.moveTo(x,y)else path.lineTo(x,y)};path.close() }
+            4 -> { for(i in 0 until 10){val angle=(-Math.PI/2.0+i*Math.PI/5.0).toFloat();val rr=if(i%2==0)radius else radius*.43f;val x=cx+kotlin.math.cos(angle)*rr;val y=cy+kotlin.math.sin(angle)*rr;if(i==0)path.moveTo(x,y)else path.lineTo(x,y)};path.close() }
+            else -> { path.moveTo(cx,cy-radius);path.lineTo(cx+radius*.9f,cy+radius*.72f);path.lineTo(cx-radius*.9f,cy+radius*.72f);path.close() }
         }
         paint.color=Color.LTGRAY;paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f*d,cell*.045f);paint.strokeJoin=Paint.Join.ROUND
         c.drawPath(path,paint);paint.style=Paint.Style.FILL
     }
+
+    private fun goalLabel(type:Int) = when(type) { 1 -> "◇"; 2 -> "♥"; 3 -> "✦"; 4 -> "★"; else -> "△" }
 
     private fun drawPiece(c:Canvas,p:Piece,box:RectF) {
         val (rows,cols)=dims(p);val unit=min(min(box.width()/(cols+1f),box.height()/(rows+1f)),18f*d)
@@ -296,10 +334,20 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
             MotionEvent.ACTION_DOWN->{
                 if(home.contains(e.x,e.y)){onHome();return true}
                 if(restart.contains(e.x,e.y)){loadLevel();return true}
-                if(collected>=target&&next.contains(e.x,e.y)){if(level<50){level++;loadLevel()}else onHome();return true}
-                if(lineClearActive||collected>=target||!anyMove())return true
+                if(goalsComplete()&&next.contains(e.x,e.y)){if(level<50){level++;loadLevel()}else onHome();return true}
+                if(lineClearActive||goalsComplete()||!anyMove())return true
                 dragX=e.x;dragY=e.y;selected=-1;dragAnchorX=.5f;dragAnchorY=1f
-                for(i in 0..2) if(tray[i].contains(e.x,e.y)&&pieces[i]!=null){selected=i;dragging=true;updatePreview(e.x,e.y);invalidate();return true}
+                for(i in 0..2) if(tray[i].contains(e.x,e.y)&&pieces[i]!=null){
+                    selected=i
+                    val piece=pieces[i]!!
+                    val (rows,cols)=dims(piece)
+                    val lowestRow=piece.cells.maxOf { it.first }
+                    val bottomCells=piece.cells.filter { it.first==lowestRow }
+                    val gripCell=bottomCells.minBy { kotlin.math.abs(it.second+.5f-cols/2f) }
+                    dragAnchorX=(gripCell.second+.5f)/cols.toFloat()
+                    dragAnchorY=(gripCell.first+3f)/rows.toFloat()
+                    dragging=true;updatePreview(e.x,e.y);invalidate();return true
+                }
                 return true
             }
             MotionEvent.ACTION_MOVE->{if(dragging){dragX=e.x;dragY=e.y;updatePreview(e.x,e.y);postInvalidateOnAnimation()};return true}
