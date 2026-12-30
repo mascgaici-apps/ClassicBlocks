@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 41
-        versionName = "1.40"
-        // 1.40 lifts dragged pieces above the thumb and enlarges the cover-board preview.
+        versionCode = 42
+        versionName = "1.41"
+        // 1.41 adds block-puzzle difficulty selection and symbol-collection campaign.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
