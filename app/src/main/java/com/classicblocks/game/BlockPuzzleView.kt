@@ -473,10 +473,13 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                     val trayUnit=min(min(box.width()/(cols+1.0f),box.height()/(rows+1.0f)),27f*d)
                     val pieceLeft=box.centerX()-cols*trayUnit/2f
                     val pieceTop=box.centerY()-rows*trayUnit/2f
-                    // The fingertip grips the bottom-center edge of the piece.
-                    // This lifts the dragged shape above the thumb instead of hiding it.
-                    dragAnchorX=0.5f
-                    dragAnchorY=1f
+                    // Grip the bottom edge of the lowest block, not the
+                    // bounding-box center. The piece therefore sits above the thumb.
+                    val lowestRow = piece.cells.maxOf { it.first }
+                    val bottomCells = piece.cells.filter { it.first == lowestRow }
+                    val gripCell = bottomCells.minBy { kotlin.math.abs(it.second + 0.5f - cols / 2f) }
+                    dragAnchorX = (gripCell.second + 0.5f) / cols.toFloat()
+                    dragAnchorY = (gripCell.first + 1f) / rows.toFloat()
                     dragging=true
                     updateLandingPreview(event.x,event.y)
                     postInvalidateOnAnimation()
