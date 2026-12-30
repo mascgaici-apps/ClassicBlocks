@@ -30,6 +30,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
     private var message="选择牌数，开始游戏"; private var winner=-1; private var score=0
     private var countTrackerEnabled=false; private val playedHistory=mutableListOf<PokerCard>()
     private val buttons=mutableMapOf<String,RectF>(); private val cardRects=mutableListOf<RectF>()
+    private var dragAnchor=-1; private var dragLast=-1; private var dragSelecting=false
     private val ranks= listOf("3","4","5","6","7","8","9","10","J","Q","K","A","2","小王","大王")
     private val suits=listOf("♠","♥","♣","♦")
     private val cardComparator=compareBy<PokerCard>{it.rank}.thenBy{it.suit}.thenBy{it.deck}
@@ -251,9 +252,42 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
         invalidate();if(turn!=0)postDelayed({aiTurn()},700)
     }
     private fun finish(player:Int){winner=player;phase=3;message="${seatName(player)} 先出完牌";score+=if(player==landlord)2 else 1;invalidate()}
+    private fun hitCard(x:Float,y:Float):Int {
+        // Cards overlap; prefer the visually topmost/rightmost card instead of the first rectangle.
+        for(i in cardRects.indices.reversed()) if(cardRects[i].contains(x,y)) return i
+        return -1
+    }
+    private fun updateDragSelection(index:Int) {
+        if(index<0 || dragAnchor<0) return
+        val from=min(dragAnchor,index); val to=max(dragAnchor,index)
+        for(i in from..to) selected.add(i)
+        dragLast=index
+        invalidate()
+    }
     override fun onTouchEvent(e:MotionEvent):Boolean{
-        if(e.action!=MotionEvent.ACTION_UP)return true
         val x=e.x;val y=e.y
+        if(e.action==MotionEvent.ACTION_DOWN){
+            if(phase==2 && turn==0){
+                val hit=hitCard(x,y)
+                if(hit>=0){dragAnchor=hit;dragLast=hit;dragSelecting=false;return true}
+            }
+            return true
+        }
+        if(e.action==MotionEvent.ACTION_MOVE){
+            if(dragAnchor>=0 && phase==2 && turn==0){
+                val hit=hitCard(x,y)
+                if(hit>=0 && hit!=dragLast){dragSelecting=true;updateDragSelection(hit)}
+            }
+            return true
+        }
+        if(e.action==MotionEvent.ACTION_CANCEL){dragAnchor=-1;dragLast=-1;dragSelecting=false;return true}
+        if(e.action!=MotionEvent.ACTION_UP)return true
+        if(dragAnchor>=0){
+            val hit=hitCard(x,y)
+            if(hit>=0 && hit!=dragLast){dragSelecting=true;updateDragSelection(hit)}
+            if(!dragSelecting){if(!selected.add(dragAnchor))selected.remove(dragAnchor)}
+            dragAnchor=-1;dragLast=-1;dragSelecting=false;invalidate();return true
+        }
         if(phase==4){when{buttons["tracker"]?.contains(x,y)==true->countTrackerEnabled=!countTrackerEnabled;buttons["settingsBack"]?.contains(x,y)==true->phase=0};invalidate();return true}
         if(phase==0){when{buttons["deck1"]?.contains(x,y)==true->deckCount=1;buttons["deck2"]?.contains(x,y)==true->deckCount=2;buttons["start"]?.contains(x,y)==true->{newGame();return true};buttons["settings"]?.contains(x,y)==true->{phase=4;invalidate();return true};buttons["exit"]?.contains(x,y)==true->{onExit();return true}};invalidate();return true}
         if(phase==1){when{buttons["call"]?.contains(x,y)==true->bid(true);buttons["pass"]?.contains(x,y)==true->bid(false)};return true}
@@ -262,7 +296,7 @@ class DouDiZhuView(context:Context,private val onExit:()->Unit):View(context) {
             if(buttons["play"]?.contains(x,y)==true){playHuman();return true}
             if(buttons["passTurn"]?.contains(x,y)==true){passHuman();return true}
             if(buttons["hint"]?.contains(x,y)==true){val sorted=hands[0].sortedWith(cardComparator);val found=chooseAi(sorted,lastPlay);if(found!=null){selected.clear();found.forEach{card->sorted.indexOf(card).takeIf{it>=0}?.let{selected.add(it)}};message="已选出一组可用牌"}else message="没有找到可压制的牌";invalidate();return true}
-            cardRects.forEachIndexed{i,r->if(r.contains(x,y)){if(!selected.add(i))selected.remove(i);invalidate();return true}}
+            val hit=hitCard(x,y);if(hit>=0){if(!selected.add(hit))selected.remove(hit);invalidate();return true}
         }
         return true
     }
