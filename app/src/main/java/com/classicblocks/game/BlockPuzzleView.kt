@@ -479,7 +479,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
                     val bottomCells = piece.cells.filter { it.first == lowestRow }
                     val gripCell = bottomCells.minBy { kotlin.math.abs(it.second + 0.5f - cols / 2f) }
                     dragAnchorX = (gripCell.second + 0.5f) / cols.toFloat()
-                    dragAnchorY = (gripCell.first + 1f) / rows.toFloat()
+                    // Leave a two-cell thumb-clearance gap below the piece.\n                    dragAnchorY = (gripCell.first + 3f) / rows.toFloat()
                     dragging=true
                     updateLandingPreview(event.x,event.y)
                     postInvalidateOnAnimation()
