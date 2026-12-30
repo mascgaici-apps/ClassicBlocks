@@ -132,7 +132,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
     val tw=22*d;val th=29*d
     val x=when(seat){0->cx+(i-3.5f)*tw;1->w*.30f+i*tw;2->cx+(i-3.5f)*tw;else->w*.70f-i*tw}
     val y=when(seat){0->h*.56f;1->h*.38f;2->h*.26f;else->h*.38f}
-    drawTile(c,t,RectF(x-tw/2,y-th/2,x+tw/2,y+th/2),false)
+    drawTile(c,t,RectF(x-tw/2,y-th/2,x+tw/2,y+th/2),true)
    }
   }
   val human=hands[0].sortedWith(compareBy<MTile>{it.suit}.thenBy{it.value})
@@ -154,10 +154,92 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   }
  }
  private fun drawTile(c:Canvas,t:MTile,r:RectF,face:Boolean){
-  p.style=Paint.Style.FILL;p.color=if(face)Color.rgb(215,215,207) else Color.rgb(95,95,95);c.drawRoundRect(r,3*d,3*d,p)
-  p.style=Paint.Style.STROKE;p.strokeWidth=1*d;p.color=Color.DKGRAY;c.drawRoundRect(r,3*d,3*d,p);p.style=Paint.Style.FILL
-  if(face)text(c,t.label(),r.centerX(),r.centerY()+4*d,min(12*d,r.width()*.42f),if(t.suit==3&&t.value==5)Color.rgb(150,30,30) else Color.BLACK)
-  else{text(c,"◆",r.centerX(),r.centerY()+4*d,10*d,Color.LTGRAY)}
+  val w=r.width();val h=r.height();val cx=r.centerX();val cy=r.centerY()
+  p.style=Paint.Style.FILL
+  p.color=if(face)Color.rgb(218,218,210) else Color.rgb(82,82,82)
+  c.drawRoundRect(RectF(r.left+1.2f*d,r.top+2*d,r.right+1.2f*d,r.bottom+2*d),4*d,4*d,p)
+  c.drawRoundRect(r,4*d,4*d,p)
+  p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(.8f*d,w*.025f)
+  p.color=if(face)Color.rgb(35,35,35) else Color.rgb(190,190,185)
+  c.drawRoundRect(r,4*d,4*d,p)
+  val inner=RectF(r.left+w*.09f,r.top+h*.045f,r.right-w*.09f,r.bottom-h*.045f)
+  p.strokeWidth=maxOf(.55f*d,w*.014f);p.color=if(face)Color.rgb(105,105,100) else Color.rgb(145,145,140)
+  c.drawRoundRect(inner,2.5f*d,2.5f*d,p);p.style=Paint.Style.FILL
+  if(!face){
+   p.color=Color.rgb(150,150,145);p.strokeWidth=.7f*d
+   c.drawLine(cx-w*.22f,cy-h*.20f,cx+w*.22f,cy+h*.20f,p)
+   c.drawLine(cx+w*.22f,cy-h*.20f,cx-w*.22f,cy+h*.20f,p)
+   c.drawCircle(cx,cy,min(w,h)*.10f,p)
+   return
+  }
+  val ink=Color.rgb(18,18,18)
+  when(t.suit){
+   0->{
+    // Character-suit tiles: large Chinese numeral above the traditional 萬 mark.
+    val nums=listOf("","一","二","三","四","五","六","七","八","九")
+    text(c,nums[t.value],cx,r.top+h*.53f,min(w*.78f,h*.43f),ink)
+    text(c,"萬",cx,r.top+h*.82f,min(w*.55f,h*.24f),ink)
+   }
+   1->{
+    // Circle-suit tiles use the familiar pip layouts, rendered as concentric ink rings.
+    val points=mahjongPipPoints(t.value)
+    points.forEachIndexed{i,pt->
+     val px=r.left+w*(.22f+pt.first*.56f);val py=r.top+h*(.17f+pt.second*.66f)
+     val rad=min(w*.105f,h*.052f)
+     p.color=if(t.value%2==0 && i%2==0)Color.rgb(65,65,65) else ink
+     c.drawCircle(px,py,rad,p)
+     p.color=Color.rgb(218,218,210);c.drawCircle(px,py,rad*.48f,p)
+     p.color=ink;p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(.6f*d,w*.018f);c.drawCircle(px,py,rad*.78f,p);p.style=Paint.Style.FILL
+    }
+   }
+   2->{
+    // Bamboo-suit tiles: individual bamboo stalks with cross-bands and leaves.
+    val points=mahjongPipPoints(t.value)
+    points.forEachIndexed{i,pt->
+     val px=r.left+w*(.22f+pt.first*.56f);val py=r.top+h*(.17f+pt.second*.66f)
+     val bw=maxOf(2.2f*d,w*.105f);val bh=maxOf(5*d,h*.105f)
+     p.color=if(i%3==0)Color.rgb(75,75,75) else ink
+     c.drawRoundRect(RectF(px-bw/2,py-bh/2,px+bw/2,py+bh/2),bw/2,bw/2,p)
+     p.color=Color.rgb(218,218,210);p.strokeWidth=maxOf(.55f*d,w*.018f)
+     c.drawLine(px-bw*.42f,py-bh*.18f,px+bw*.42f,py-bh*.18f,p)
+     c.drawLine(px-bw*.42f,py+bh*.18f,px+bw*.42f,py+bh*.18f,p)
+     if(t.value==1){
+      p.color=ink
+      c.drawLine(px,py-bh*.45f,px-bw*.85f,py-bh*.85f,p)
+      c.drawLine(px,py-bh*.30f,px+bw*.85f,py-bh*.70f,p)
+     }
+    }
+   }
+   else->{
+    val chars=listOf("","東","南","西","北","中","發","")
+    if(t.value==7){
+     p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(1*d,w*.035f);p.color=ink
+     c.drawRoundRect(RectF(r.left+w*.22f,r.top+h*.27f,r.right-w*.22f,r.bottom-h*.27f),2*d,2*d,p)
+     c.drawRoundRect(RectF(r.left+w*.30f,r.top+h*.35f,r.right-w*.30f,r.bottom-h*.35f),1*d,1*d,p)
+     p.style=Paint.Style.FILL
+    }else{
+     text(c,chars[t.value],cx,cy+h*.12f,min(w*.72f,h*.39f),ink)
+     if(t.value==5){
+      p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(.7f*d,w*.025f);p.color=ink
+      c.drawRect(r.left+w*.27f,r.top+h*.18f,r.right-w*.27f,r.bottom-h*.18f,p);p.style=Paint.Style.FILL
+     }
+    }
+   }
+  }
+ }
+ private fun mahjongPipPoints(value:Int):List<Pair<Float,Float>>{
+  val base=listOf(
+   listOf(.5f to .5f),
+   listOf(.25f to .22f,.75f to .78f),
+   listOf(.25f to .22f,.5f to .5f,.75f to .78f),
+   listOf(.25f to .22f,.75f to .22f,.25f to .78f,.75f to .78f),
+   listOf(.25f to .22f,.75f to .22f,.5f to .5f,.25f to .78f,.75f to .78f),
+   listOf(.25f to .18f,.75f to .18f,.25f to .5f,.75f to .5f,.25f to .82f,.75f to .82f),
+   listOf(.25f to .16f,.75f to .16f,.25f to .5f,.75f to .5f,.25f to .84f,.75f to .84f,.5f to .5f),
+   listOf(.25f to .16f,.75f to .16f,.25f to .39f,.75f to .39f,.25f to .61f,.75f to .61f,.25f to .84f,.75f to .84f),
+   listOf(.25f to .16f,.5f to .16f,.75f to .16f,.25f to .5f,.5f to .5f,.75f to .5f,.25f to .84f,.5f to .84f,.75f to .84f)
+  )
+  return base[(value-1).coerceIn(0,8)]
  }
  private fun drawBacks(c:Canvas,x:Float,y:Float,n:Int,horizontal:Boolean){
   val count=min(n,9)
