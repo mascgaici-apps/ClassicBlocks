@@ -38,40 +38,48 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     private var cell = 0f
     private val boardRect = RectF()
     private val d = resources.displayMetrics.density
-    // Simple stages contain only straight bars and solid rectangles/squares.
+    // The stage mode uses a broad mix of approachable pieces. Early levels
+    // already include L/corner/T/zig-zag forms; later levels add a few larger
+    // shapes, while the board layout and collection target carry most of the
+    // difficulty rather than making every piece awkward.
     private val simpleShapes = listOf(
-        listOf(0 to 0), listOf(0 to 0, 0 to 1),
+        listOf(0 to 0),
+        listOf(0 to 0, 0 to 1),
         listOf(0 to 0, 0 to 1, 0 to 2),
+        listOf(0 to 0, 1 to 0, 1 to 1), // small L
+        listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1), // square
+        listOf(0 to 0, 1 to 0, 2 to 0),
+        listOf(0 to 0, 0 to 1, 0 to 2, 1 to 0), // corner
+        listOf(0 to 1, 1 to 0, 1 to 1, 1 to 2), // T
+        listOf(0 to 0, 1 to 0, 1 to 1, 2 to 1), // zig-zag
+        listOf(0 to 1, 1 to 1, 1 to 0, 2 to 0),
         listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3),
         listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0),
-        listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1),
         (0..1).flatMap { r -> (0..2).map { c -> r to c } },
         (0..2).flatMap { r -> (0..1).map { c -> r to c } },
         (0..2).flatMap { r -> (0..2).map { c -> r to c } }
     )
     private val normalShapes = simpleShapes + listOf(
-        listOf(0 to 0, 1 to 0, 1 to 1),
-        listOf(0 to 0, 0 to 1, 0 to 2, 1 to 0),
-        listOf(0 to 1, 1 to 0, 1 to 1, 1 to 2),
-        listOf(0 to 0, 1 to 0, 2 to 0, 2 to 1),
-        listOf(0 to 0, 0 to 1, 1 to 1, 1 to 2),
-        listOf(0 to 1, 1 to 1, 2 to 0, 2 to 1)
-    )
-    private val hardShapes = normalShapes + listOf(
-        listOf(0 to 1, 1 to 0, 1 to 1, 2 to 1, 2 to 2),
+        listOf(0 to 0, 1 to 0, 2 to 0, 2 to 1, 2 to 2),
         listOf(0 to 0, 0 to 1, 0 to 2, 1 to 1, 2 to 1),
-        listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0, 3 to 1),
-        listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3, 1 to 0, 1 to 1),
-        listOf(0 to 0, 1 to 0, 1 to 1, 2 to 1, 2 to 2, 3 to 2),
-        listOf(0 to 0, 0 to 1, 1 to 1, 2 to 1, 2 to 2, 2 to 3)
+        listOf(0 to 1, 1 to 0, 1 to 1, 1 to 2, 2 to 1),
+        listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3, 1 to 0),
+        listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0, 3 to 1)
+    )
+    private val hardOnlyShapes = listOf(
+        listOf(0 to 1, 1 to 0, 1 to 1, 2 to 1, 2 to 2),
+        listOf(0 to 0, 0 to 1, 1 to 1, 2 to 1, 2 to 2, 2 to 3),
+        listOf(0 to 0, 0 to 1, 0 to 2, 1 to 1, 2 to 1, 3 to 1),
+        listOf(0 to 0, 1 to 0, 1 to 1, 2 to 1, 2 to 2, 3 to 2)
     )
 
     init { isClickable = true; loadLevel() }
 
-    private fun shapesForLevel() = when {
-        level <= 10 -> simpleShapes
-        level <= 25 -> normalShapes
-        else -> hardShapes
+    private fun shapesForLevel(): List<List<Pair<Int, Int>>> {
+        val base = if (level <= 10) simpleShapes else normalShapes
+        // Only introduce a small number of genuinely awkward pieces in the
+        // later stages; the challenge should mainly come from the board and goals.
+        return if (level >= 26) base + hardOnlyShapes else base
     }
 
     private fun loadLevel() {
