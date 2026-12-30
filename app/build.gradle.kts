@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 63
-        versionName = "1.62"
-        // 1.62 fixes Mahjong draw flow, AI turn rotation, and region scrolling.
+        versionCode = 64
+        versionName = "1.63"
+        // 1.63 adds Sichuan missing-suit selection and blood-battle self-draw continuation.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
