@@ -37,7 +37,7 @@ private val mahjongRules=listOf(
  MahjongRule("chongqing","重庆","重庆麻将","血战玩法",false,false,true,false,false,"重庆常见血战玩法配置")
 )
 
-// Regional Mahjong module entry point; wired into the main game selector.
+// Regional Mahjong module entry point; wired into the main game selector.\n// 1.65: compact traditional tile faces, a framed turn prompt, and conditional human chi/pong actions.
 class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
  private val d=resources.displayMetrics.density
