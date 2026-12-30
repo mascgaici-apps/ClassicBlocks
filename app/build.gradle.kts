@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 55
-        versionName = "1.54"
-        // 1.54 improves selector focus animation, text hierarchy, and direct tap selection.
+        versionCode = 56
+        versionName = "1.55"
+        // 1.55 makes Dou Dizhu drag selection reversible, including drag-back deselection.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
