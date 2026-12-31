@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 98
-        versionName = "1.97"
-        // 1.97 adds sea-bottom self-draw and discard scoring.
+        versionCode = 99
+        versionName = "1.98"
+        // 1.98 resets round event flags and adds sea-bottom scoring.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
