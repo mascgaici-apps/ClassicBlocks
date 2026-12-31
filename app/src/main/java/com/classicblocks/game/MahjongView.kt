@@ -529,20 +529,11 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    4->listOf(Stalk(.29f,.27f),Stalk(.71f,.27f),Stalk(.29f,.73f),Stalk(.71f,.73f))
    5->listOf(Stalk(.29f,.25f),Stalk(.71f,.25f),Stalk(.50f,.50f,red=true),Stalk(.29f,.75f),Stalk(.71f,.75f))
    6->listOf(Stalk(.29f,.20f),Stalk(.71f,.20f),Stalk(.29f,.50f),Stalk(.71f,.50f),Stalk(.29f,.80f),Stalk(.71f,.80f))
-   7->listOf(Stalk(.29f,.20f),Stalk(.71f,.20f),Stalk(.50f,.20f,red=true),Stalk(.29f,.50f),Stalk(.71f,.50f),Stalk(.29f,.80f),Stalk(.71f,.80f))
-   8->listOf(Stalk(.20f,.27f,-18f),Stalk(.40f,.27f,18f),Stalk(.60f,.27f,-18f),Stalk(.80f,.27f,18f),Stalk(.20f,.73f,18f),Stalk(.40f,.73f,-18f),Stalk(.60f,.73f,18f),Stalk(.80f,.73f,-18f))
+   7->listOf(Stalk(.50f,.17f,red=true),Stalk(.29f,.47f),Stalk(.71f,.47f),Stalk(.29f,.70f),Stalk(.71f,.70f),Stalk(.29f,.88f),Stalk(.71f,.88f))
+   8->listOf(Stalk(.17f,.29f,42f),Stalk(.39f,.43f,-42f),Stalk(.61f,.43f,42f),Stalk(.83f,.29f,-42f),Stalk(.17f,.71f,-42f),Stalk(.39f,.57f,42f),Stalk(.61f,.57f,-42f),Stalk(.83f,.71f,42f))
    else->listOf(Stalk(.20f,.18f),Stalk(.50f,.18f,red=true),Stalk(.80f,.18f),Stalk(.20f,.50f),Stalk(.50f,.50f,red=true),Stalk(.80f,.50f),Stalk(.20f,.82f),Stalk(.50f,.82f,red=true),Stalk(.80f,.82f))
   }
-  // The eight-bamboo is conventionally a pair of linked M-shaped rows, not eight isolated bars.
-  if(value==8){
-   p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(1.15f*d,w*.026f);p.color=Color.rgb(25,92,61)
-   for(yf in listOf(.27f,.73f)){
-    val xs=listOf(.20f,.40f,.60f,.80f)
-    val ys=listOf(yf+.075f,yf-.075f,yf+.075f,yf-.075f)
-    for(i in 0..2)c.drawLine(r.left+w*xs[i],r.top+h*ys[i],r.left+w*xs[i+1],r.top+h*ys[i+1],p)
-   }
-   p.style=Paint.Style.FILL
-  }
+  // Eight bamboo: two opposed four-stalk zigzags, forming M and inverted-M motifs.
   val bw=min(w*.14f,h*.075f).coerceAtLeast(2.4f)
   val bh=min(h*.205f,w*.31f).coerceAtLeast(7f*d)
   positions.forEach{st->
@@ -571,8 +562,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    listOf(.25f to .22f,.5f to .5f,.75f to .78f),
    listOf(.25f to .22f,.75f to .22f,.25f to .78f,.75f to .78f),
    listOf(.25f to .22f,.75f to .22f,.5f to .5f,.25f to .78f,.75f to .78f),
-   listOf(.25f to .18f,.75f to .18f,.25f to .5f,.75f to .5f,.25f to .82f,.75f to .82f),
-   listOf(.25f to .16f,.75f to .16f,.25f to .5f,.75f to .5f,.25f to .84f,.75f to .84f,.5f to .5f),
+   listOf(.32f to .23f,.68f to .23f,.25f to .57f,.75f to .57f,.25f to .82f,.75f to .82f),
+   listOf(.25f to .15f,.50f to .27f,.75f to .39f,.25f to .66f,.75f to .66f,.25f to .85f,.75f to .85f),
    listOf(.25f to .16f,.75f to .16f,.25f to .39f,.75f to .39f,.25f to .61f,.75f to .61f,.25f to .84f,.75f to .84f),
    listOf(.25f to .16f,.5f to .16f,.75f to .16f,.25f to .5f,.5f to .5f,.75f to .5f,.25f to .84f,.5f to .84f,.75f to .84f)
   )
