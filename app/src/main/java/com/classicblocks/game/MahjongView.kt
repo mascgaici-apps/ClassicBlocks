@@ -211,7 +211,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    val miss=if(seat==0)missingSuit else aiMissingSuits[seat]
    hands[seat].any{it.suit==miss}||openMelds[seat].flatten().any{it.suit==miss}
   }.toSet()
-  val clean=(0..3).filter{it !in flowerPigs}
+  // In blood-battle play, players who already won are out of the final draw settlement.
+  val clean=active.filter{it !in flowerPigs}
   flowerPigs.forEach{payer->clean.forEach{receiver->addTransfer(payer,receiver,rule.flowerPigPenalty,"查花猪")}}
   val ready=active.filter{it !in flowerPigs && isListening(it)}
   val notReady=active.filter{it !in flowerPigs && it !in ready}
