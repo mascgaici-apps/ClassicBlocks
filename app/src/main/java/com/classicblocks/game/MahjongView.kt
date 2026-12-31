@@ -266,7 +266,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    }
    // 金钩钓：四组副露后，手中仅留一张单钓将牌。
    val goldHook=openCount==4&&hand.size==2
-   best=maxOf(best,base+(if(yaoJiu)2 else 0)+(if(goldHook)2 else 0))
+   best=maxOf(best,base+(if(yaoJiu)2 else 0)+(if(goldHook)1 else 0))
   }
   fun split(needed:Int,pair:MTile?){
    val idx=(1 until counts.size).firstOrNull{counts[it]>0}
