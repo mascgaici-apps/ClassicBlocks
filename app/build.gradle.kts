@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 112
-        versionName = "2.11"
-        // 2.11 improves grid snapping and legal landing previews in all block-puzzle modes.
+        versionCode = 113
+        versionName = "2.12"
+        // 2.12 resets failed stage attempts to the original level setup.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
