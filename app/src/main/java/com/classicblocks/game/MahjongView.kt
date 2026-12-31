@@ -683,7 +683,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
      keep+=nearby*(if(kotlin.math.abs(offset)==1)2.8 else 1.25)
     }
     // A suited tile with no nearby support is a weak isolated discard candidate.
-    if(same==1&&h.none{it.suit==t.suit&&kotlin.math.abs(it.value-t.value)<=2})keep-=1.2
+    if(same==1&&h.withIndex().none{(otherIndex,other)->otherIndex!=idx&&other.suit==t.suit&&kotlin.math.abs(other.value-t.value)<=2})keep-=1.2
    }else if(same==1){
     // Single honors have no sequence connections; pairs/triplets remain valuable.
     keep-=1.0
