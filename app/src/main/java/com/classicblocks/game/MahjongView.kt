@@ -196,7 +196,11 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   flowerPigs.forEach{payer->clean.forEach{receiver->addTransfer(payer,receiver,rule.flowerPigPenalty,"查花猪")}}
   val ready=active.filter{it !in flowerPigs && isListening(it)}
   val notReady=active.filter{it !in flowerPigs && it !in ready}
-  notReady.forEach{payer->ready.forEach{receiver->\n   val fan=maxSichuanFan(hands[receiver],receiver)\n   val points=1 shl fan.coerceAtMost(10)\n   addTransfer(payer,receiver,points,"查大叫（理论最大番：$fan）")\n  }}
+  notReady.forEach{payer->ready.forEach{receiver->
+   val fan=maxSichuanFan(hands[receiver],receiver)
+   val points=1 shl fan.coerceAtMost(10)
+   addTransfer(payer,receiver,points,"查大叫（理论最大番：$fan）")
+  }}
   val refundTargets=(flowerPigs+notReady).toSet()
   val kongReceipts=transfers.filter{it.reason=="暗杠"||it.reason=="明杠"||it.reason=="加杠"}.filter{it.to in refundTargets}
   kongReceipts.forEach{t->addTransfer(t.to,t.from,t.points,"退还杠分",false)}
