@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 80
-        versionName = "1.79"
-        // 1.79 respects each regional rule profile when calculating theoretical maximum fan.
+        versionCode = 81
+        versionName = "1.80"
+        // 1.80 handles concealed four-of-a-kind as a kong in theoretical maximum fan decomposition.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
