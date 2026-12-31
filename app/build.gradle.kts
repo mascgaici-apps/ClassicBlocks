@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 79
-        versionName = "1.78"
-        // 1.78 calculates theoretical maximum fan for Sichuan ready-hand draw settlement.
+        versionCode = 80
+        versionName = "1.79"
+        // 1.79 respects each regional rule profile when calculating theoretical maximum fan.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
