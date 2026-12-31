@@ -102,7 +102,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    // Keep the original payer debit, but redirect the recipient away from the konger.
    scores[transfer.to]-=transfer.points
    roundDelta[transfer.to]-=transfer.points
-   val recipients=winningSeats.filter{it!=transfer.from}
+   // A payer who is also a winner receives their own allocated share back.
+   val recipients=winningSeats
    if(recipients.isEmpty()){
     scores[transfer.from]+=transfer.points
     roundDelta[transfer.from]+=transfer.points
