@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 95
-        versionName = "1.94"
-        // 1.94 tracks consecutive kongs for correct kong-discard transfer.
+        versionCode = 96
+        versionName = "1.95"
+        // 1.95 adds golden-hook scoring to Sichuan and Chengdu Mahjong.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
