@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 101
-        versionName = "2.00"
-        // 2.00 enables seven pairs and corrects Sichuan scoring patterns.
+        versionCode = 102
+        versionName = "2.01"
+        // 2.01 limits immediate-rain exemption to concealed-triplet pongs.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
