@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 106
-        versionName = "2.05"
-        // 2.05 clears stale kong-transfer pools after non-kong discards in blood-battle play.
+        versionCode = 107
+        versionName = "2.06"
+        // 2.06 redraws bamboo-suit pips as clear, segmented stalk motifs.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
