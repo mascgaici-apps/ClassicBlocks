@@ -178,7 +178,14 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
     duiDui->1
     else->0
    }
-   best=maxOf(best,base)
+   // 带幺九：将牌为 1/9，且每一组都是 1/9 刻杠或 123/789 边端顺。
+   val yaoJiu=(pair.value==1||pair.value==9)&&melds.all{group->
+    val values=group.map{it.value}.toSet()
+    val triplet=group.all{it.code==group.first().code}&&(group.first().value==1||group.first().value==9)
+    val terminalRun=values==setOf(1,2,3)||values==setOf(7,8,9)
+    triplet||terminalRun
+   }
+   best=maxOf(best,base+(if(yaoJiu)2 else 0))
   }
   fun split(needed:Int,pair:MTile?){
    val idx=(1 until counts.size).firstOrNull{counts[it]>0}
