@@ -423,18 +423,16 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
 
     private fun updateLandingPreview(x: Float, y: Float) {
         val piece = pieces.getOrNull(selected)
-        val target = piece?.let {
-            val (rows, cols) = dims(it)
-            val dragUnit = cell * .96f
-            val (centerX, centerY) = BlockPuzzleDragGeometry.previewCenter(
-                x, y, rows, cols, dragUnit, dragAnchorX, dragAnchorY
-            )
-            boardCell(centerX, centerY)
-        }
-        preview = if (piece != null && target != null) {
-            val origin = placementOrigin(piece,target)
-            if (fits(piece,origin.first,origin.second)) origin else null
-        } else null
+        if (piece == null) { preview = null; return }
+        val (rows, cols) = dims(piece)
+        val dragUnit = cell * .96f
+        val (centerX, centerY) = BlockPuzzleDragGeometry.previewCenter(
+            x, y, rows, cols, dragUnit, dragAnchorX, dragAnchorY
+        )
+        preview = BlockPuzzleDragGeometry.snapToLegalOrigin(
+            centerX, centerY, boardRect.left, boardRect.top, cell,
+            rows, cols, preview
+        ) { row, col -> fits(piece, row, col) }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
