@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 105
-        versionName = "2.04"
-        // 2.03 requires concealed kongs to be declared before winning-hand decomposition.
+        versionCode = 106
+        versionName = "2.05"
+        // 2.05 clears stale kong-transfer pools after non-kong discards in blood-battle play.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
