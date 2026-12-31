@@ -87,11 +87,24 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   if(source in 0..3 && source!=seat){addTransfer(source,seat,points,kind);return}
   for(other in 0..3)if(other!=seat && other !in wonSeats)addTransfer(other,seat,points,kind)
  }
+ private fun winPoints(seat:Int,source:Int,kind:String):Int{
+  if(!rule.sichuanSettlement)return if(kind.contains("杠上")||kind=="抢杠胡")2 else 1
+  val winningTile=when{
+   kind=="抢杠胡"->pendingAddedKongTile?:pendingClaimTile
+   source in 0..3->pendingClaimTile?:currentDiscard
+   else->null
+  }
+  val completed=hands[seat].toMutableList()
+  if(winningTile!=null&&completed.count{it.code==winningTile.code}<4)completed.add(winningTile)
+  val fan=maxSichuanFanComplete(completed,seat)
+  val eventFan=if(kind.contains("杠上")||kind=="抢杠胡")1 else 0
+  return 1 shl (fan+eventFan).coerceAtMost(10)
+ }
  private fun settleWin(winners:List<Int>,source:Int,kind:String){
   val unique=winners.distinct().filter{it in 0..3}
-  val points=if(kind.contains("杠上")||kind=="抢杠胡")2 else 1
   val payers=(0..3).filter{it !in wonSeats && it !in unique}
   unique.forEach{winnerSeat->
+   val points=winPoints(winnerSeat,source,kind)
    if(source in payers && source!=winnerSeat)addTransfer(source,winnerSeat,points,kind)
    else payers.filter{it!=winnerSeat}.forEach{addTransfer(it,winnerSeat,points,kind)}
   }
