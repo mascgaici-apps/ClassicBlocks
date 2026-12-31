@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 84
-        versionName = "1.83"
-        // 1.83 improves Mahjong AI tile efficiency and safer discard selection.
+        versionCode = 85
+        versionName = "1.84"
+        // 1.84 excludes already-won blood-battle players from Sichuan draw penalties.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
