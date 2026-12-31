@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 99
-        versionName = "1.98"
-        // 1.98 resets round event flags and adds sea-bottom scoring.
+        versionCode = 100
+        versionName = "1.99"
+        // 1.99 corrects golden-hook fan value and sea-bottom scoring.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
