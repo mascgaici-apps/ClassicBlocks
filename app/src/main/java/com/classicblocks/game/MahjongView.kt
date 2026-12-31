@@ -81,11 +81,46 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   settlementLog.add("${seatName(from)} → ${seatName(to)}：$points 分（$reason）")
  }
  private fun seatName(seat:Int)=if(seat==0)"你" else "电脑$seat"
+ private var lastKongTransfers:List<MTransfer> = emptyList()
  private fun settleKong(seat:Int,kind:String,source:Int=-1){
+  lastKongTransfers=emptyList()
   val points=when(kind){"暗杠"->2;"明杠"->2;"加杠"->1;else->0}
   if(points==0)return
-  if(source in 0..3 && source!=seat){addTransfer(source,seat,points,kind);return}
-  for(other in 0..3)if(other!=seat && other !in wonSeats)addTransfer(other,seat,points,kind)
+  val start=transfers.size
+  if(source in 0..3 && source!=seat)addTransfer(source,seat,points,kind)
+  else for(other in 0..3)if(other!=seat && other !in wonSeats)addTransfer(other,seat,points,kind)
+  lastKongTransfers=transfers.drop(start).toList()
+ }
+ private fun redirectKongPayments(winners:List<Int>,source:Int){
+  if(winners.isEmpty()||source !in 0..3||lastKongTransfers.isEmpty())return
+  val winningSeats=winners.distinct()
+  val originals=lastKongTransfers
+  originals.forEach{transfer->
+   val index=transfers.indexOfLast{it==transfer}
+   if(index<0)return@forEach
+   transfers.removeAt(index)
+   // Keep the original payer debit, but redirect the recipient away from the konger.
+   scores[transfer.to]-=transfer.points
+   roundDelta[transfer.to]-=transfer.points
+   val recipients=winningSeats.filter{it!=transfer.from}
+   if(recipients.isEmpty()){
+    scores[transfer.from]+=transfer.points
+    roundDelta[transfer.from]+=transfer.points
+    settlementLog.add("杠上炮：${seatName(transfer.from)}收回本次杠分 ${transfer.points} 分")
+   }else{
+    val share=transfer.points/recipients.size
+    var remainder=transfer.points%recipients.size
+    recipients.forEach{receiver->
+     val amount=share+(if(remainder>0){remainder--;1}else 0)
+     if(amount>0){
+      scores[receiver]+=amount;roundDelta[receiver]+=amount
+      transfers.add(MTransfer(transfer.from,receiver,amount,"杠上炮转移"))
+      settlementLog.add("杠上炮：${seatName(transfer.from)} → ${seatName(receiver)}：$amount 分（杠分转移）")
+     }
+    }
+   }
+  }
+  lastKongTransfers=emptyList()
  }
  private fun winPoints(seat:Int,source:Int,kind:String):Int{
   if(!rule.sichuanSettlement)return if(kind.contains("杠上")||kind=="抢杠胡")2 else 1
@@ -102,6 +137,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  }
  private fun settleWin(winners:List<Int>,source:Int,kind:String){
   val unique=winners.distinct().filter{it in 0..3}
+  if(kind=="杠上炮")redirectKongPayments(unique,source)
   val payers=(0..3).filter{it !in wonSeats && it !in unique}
   unique.forEach{winnerSeat->
    val points=winPoints(winnerSeat,source,kind)
@@ -480,7 +516,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   }
  }
  private fun startGame(){
-  roundDelta=IntArray(4);settlementLog.clear();transfers.clear();resultReason="本局结束";lastDrawWasKong=false;lastDiscardWasKongDraw=false
+  roundDelta=IntArray(4);settlementLog.clear();transfers.clear();lastKongTransfers=emptyList();resultReason="本局结束";lastDrawWasKong=false;lastDiscardWasKongDraw=false
   pendingRonSeats.clear();pendingAddedKongSeat=-1;pendingAddedKongIndex=-1;pendingAddedKongTile=null;wonSeats.clear();selfDrawEligible=false;drawn=false;wall.clear()
   for(s in 0..3){val maxV=if(s==3)7 else 9;if(s<3||rule.honors)for(v in 1..maxV)repeat(4){wall.add(MTile(s,v))}}
   wall.shuffle();hands=Array(4){mutableListOf()};discards=Array(4){mutableListOf()};openMelds.forEach{it.clear()};pendingClaimTile=null;pendingClaimSeat=-1
