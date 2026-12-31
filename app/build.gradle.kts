@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 91
-        versionName = "1.90"
-        // 1.90 corrects multi-winner kong transfer remainder settlement.
+        versionCode = 92
+        versionName = "1.91"
+        // 1.91 ensures each kong-discard winner receives an integer kong share.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
