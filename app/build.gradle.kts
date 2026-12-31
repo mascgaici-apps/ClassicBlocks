@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 82
-        versionName = "1.81"
-        // 1.81 calculates Sichuan theoretical maximum fan from legal winning waits.
+        versionCode = 83
+        versionName = "1.82"
+        // 1.82 recognizes concealed kongs as a valid meld during Mahjong win validation.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
