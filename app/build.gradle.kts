@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 78
-        versionName = "1.77"
-        // 1.77 enforces Sichuan missing-suit claims, disables chi, and settles flower-pig / ready-hand draw checks.
+        versionCode = 79
+        versionName = "1.78"
+        // 1.78 calculates theoretical maximum fan for Sichuan ready-hand draw settlement.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
