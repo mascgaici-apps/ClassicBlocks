@@ -110,7 +110,9 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   lastDrawWasKong=false;lastDiscardWasKongDraw=false
  }
  private fun tileCountInPlay(code:Int):Int{
-  var n=hands.sumOf{hand->hand.count{it.code==code}}
+  // Count the live wall too: unseen winning tiles may still be waiting to be drawn.
+  var n=wall.count{it.code==code}
+  n+=hands.sumOf{hand->hand.count{it.code==code}}
   n+=discards.sumOf{pile->pile.count{it.code==code}}
   n+=openMelds.sumOf{melds->melds.sumOf{meld->meld.count{it.code==code}}}
   return n
