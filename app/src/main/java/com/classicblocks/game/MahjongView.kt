@@ -131,7 +131,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   // Chengdu-style common fan table: base hand pattern + roots; no event bonus in 查大叫.
   val open=openMelds[seat]
   val openCount=open.size
-  if(hand.size%3!=2||openCount>4)return 0
+  if(openCount>4||hand.size!=3*(4-openCount)+2)return 0
   val allTiles=hand+open.flatten()
   if(allTiles.isEmpty())return 0
   val counts=IntArray(40);hand.forEach{counts[it.code]++}
@@ -140,17 +140,16 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    allTiles.forEach{total[it.code]++}
    total.count{it==4}
   }
-  val oneSuit=allTiles.map{it.suit}.distinct().size==1 && allTiles.all{it.suit<3}
   var best=0
   if(openCount==0&&hand.size==14&&counts.sumOf{it/2}==7&&counts.all{it==0||it==2||it==4}){
-   val clean=hand.map{it.suit}.distinct().size==1
+   val clean=hand.all{it.suit<3}&&hand.map{it.suit}.distinct().size==1
    best=maxOf(best,if(clean)4 else 2)
   }
   val groups=mutableListOf<List<MTile>>()
   fun score(pair:MTile){
    val melds=open+groups
    val all=hand+open.flatten()
-   val pure=all.isNotEmpty()&&all.all{it.suit==all.first().suit}
+   val pure=all.isNotEmpty()&&all.all{it.suit<3}&&all.map{it.suit}.distinct().size==1
    val allTriplets=melds.all{g->g.size==4||g.all{it.code==g.first().code}}
    val duiDui=allTriplets
    val jiangDui=duiDui&&all.all{it.value in listOf(2,5,8)}
