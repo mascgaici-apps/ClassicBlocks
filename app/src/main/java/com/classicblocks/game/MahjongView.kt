@@ -283,10 +283,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    if(pair==null&&counts[idx]>=2){
     counts[idx]-=2;split(needed,tile);counts[idx]+=2
    }
-   // Four concealed identical tiles form one kong/meld, not a triplet plus an unusable fourth tile.
-   if(counts[idx]>=4){
-    counts[idx]-=4;groups.add(listOf(tile,tile,tile,tile));split(needed-1,pair);groups.removeAt(groups.lastIndex);counts[idx]+=4
-   }
+   // 未声明的四张相同牌不能自动拆成杠；已声明杠由 openMelds 计入。
    if(counts[idx]>=3){
     counts[idx]-=3;groups.add(listOf(tile,tile,tile));split(needed-1,pair);groups.removeAt(groups.lastIndex);counts[idx]+=3
    }
@@ -585,8 +582,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   fun meld(a:IntArray,needed:Int):Boolean{
    val i=(1 until a.size).firstOrNull{a[it]>0}?:return needed==0
    if(needed<=0)return false
-   // A concealed kong is four identical tiles and occupies one meld slot.
-   if(a[i]>=4){a[i]-=4;if(meld(a,needed-1))return true;a[i]+=4}
+   // 暗杠必须先正式声明并计入副露；未声明的四张相同牌不能直接当作一组面子。
    if(a[i]>=3){a[i]-=3;if(meld(a,needed-1))return true;a[i]+=3}
    val suit=i/10;val v=i%10
    if(suit<3&&v<=7&&a[i+1]>0&&a[i+2]>0){
