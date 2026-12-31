@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 103
-        versionName = "2.02"
-        // 2.02 pools consecutive kong payments before multi-winner transfer.
+        versionCode = 104
+        versionName = "2.03"
+        // 2.03 requires concealed kongs to be declared before winning-hand decomposition.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
