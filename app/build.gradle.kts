@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 92
-        versionName = "1.91"
-        // 1.91 ensures each kong-discard winner receives an integer kong share.
+        versionCode = 93
+        versionName = "1.92"
+        // 1.92 includes a kong payer who also wins in the shared kong transfer.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
