@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 88
-        versionName = "1.87"
-        // 1.87 adds the Sichuan terminal-hand (带幺九) fan to Mahjong settlement analysis.
+        versionCode = 89
+        versionName = "1.88"
+        // 1.88 applies Mahjong fan and root scoring to Sichuan win settlement.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
