@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 113
-        versionName = "2.12"
-        // 2.12 resets failed stage attempts to the original level setup.
+        versionCode = 114
+        versionName = "2.13"
+        // 2.13 adds non-target symbols to stage boards and placed pieces.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
