@@ -548,7 +548,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   }
  }
  private fun startGame(){
-  roundDelta=IntArray(4);settlementLog.clear();transfers.clear();lastKongTransfers=emptyList();resultReason="本局结束";lastDrawWasKong=false;lastDiscardWasKongDraw=false
+  roundDelta=IntArray(4);settlementLog.clear();transfers.clear();lastKongTransfers=emptyList();resultReason="本局结束";lastDrawWasKong=false;lastDiscardWasKongDraw=false;lastDrawWasLastTile=false;lastDiscardWasLastTile=false
+  immediateRainPending.forEach{it.clear()};immediateRainAvailable.forEach{it.clear()}
   pendingRonSeats.clear();pendingAddedKongSeat=-1;pendingAddedKongIndex=-1;pendingAddedKongTile=null;wonSeats.clear();selfDrawEligible=false;drawn=false;wall.clear()
   for(s in 0..3){val maxV=if(s==3)7 else 9;if(s<3||rule.honors)for(v in 1..maxV)repeat(4){wall.add(MTile(s,v))}}
   wall.shuffle();hands=Array(4){mutableListOf()};discards=Array(4){mutableListOf()};openMelds.forEach{it.clear()};pendingClaimTile=null;pendingClaimSeat=-1
