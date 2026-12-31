@@ -665,15 +665,32 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    settleKong(seat,"加杠");if(!drawFor(seat)){finishDraw("杠后流局");invalidate();return}
    lastDrawWasKong=true;drawn=true;selfDrawEligible=true;sortHand(seat);message="电脑加杠并补牌";invalidate();postDelayed({aiTurn()},300);return
   }
-  // AI keeps pairs and sequences when possible; difficulty changes discard randomness.
+  // Evaluate tile efficiency, honor isolation, and basic defensive safety.
   val counts=h.groupingBy{it.code}.eachCount()
   val requiredSuit=aiMissingSuits[seat]
   val mustDiscardMissing=rule.blood && h.any{it.suit==requiredSuit}
   val candidateIndices=h.indices.filter{!mustDiscardMissing || h[it].suit==requiredSuit}
   val scored=candidateIndices.map{idx->
-   val t=h[idx];val same=counts[t.code]?:1
-   val neighbor=if(t.suit<3)(listOf(t.value-2,t.value-1,t.value+1,t.value+2).filter{it in 1..9}.count{v->h.any{it.suit==t.suit&&it.value==v}})else 0
-   idx to (same*3+neighbor*2+Random.nextInt(0,if(difficulty==0)3 else if(difficulty==1)2 else 1))
+   val t=h[idx]
+   val same=counts[t.code]?:1
+   var keep=same*4.0
+   if(t.suit<3){
+    for(offset in listOf(-2,-1,1,2)){
+     val value=t.value+offset
+     if(value !in 1..9)continue
+     val nearby=h.count{it.suit==t.suit&&it.value==value}
+     keep+=nearby*(if(kotlin.math.abs(offset)==1)2.8 else 1.25)
+    }
+    // A suited tile with no nearby support is a weak isolated discard candidate.
+    if(same==1&&h.none{it.suit==t.suit&&kotlin.math.abs(it.value-t.value)<=2})keep-=1.2
+   }else if(same==1){
+    // Single honors have no sequence connections; pairs/triplets remain valuable.
+    keep-=1.0
+   }
+   val safeAgainst=(0..3).count{other->other!=seat&&discards[other].any{it.code==t.code}}
+   keep-=safeAgainst*0.9
+   val noise=when(difficulty){0->Random.nextDouble(0.0,2.2);1->Random.nextDouble(0.0,0.65);else->0.0}
+   idx to (keep+noise)
   }
   val discardIndex=scored.minByOrNull{it.second}?.first?:0
   discard(seat,discardIndex)
