@@ -16,8 +16,8 @@ private data class MTile(val suit:Int,val value:Int) {
 }
 private data class MahjongRule(val id:String,val region:String,val name:String,val subtitle:String,val honors:Boolean=true,val flowers:Boolean=false,val blood:Boolean=false,val chi:Boolean=true,val sevenPairs:Boolean=true,val description:String,val sichuanSettlement:Boolean=false,val flowerPigPenalty:Int=16)
 private val mahjongRules=listOf(
- MahjongRule("sichuan","四川","四川麻将","血战到底 · 缺一门",false,false,true,false,false,"108张序数牌；定缺一门；可碰、杠；血战到底",true,16),
- MahjongRule("chengdu","四川","成都麻将","血战到底 · 本地规则",false,false,true,false,false,"四川常见血战玩法，定缺、刮风下雨计分",true,16),
+ MahjongRule("sichuan","四川","四川麻将","血战到底 · 缺一门",false,false,true,false,true,"108张序数牌；定缺一门；可碰、杠；支持七对；血战到底",true,16),
+ MahjongRule("chengdu","四川","成都麻将","血战到底 · 本地规则",false,false,true,false,true,"四川常见血战玩法，定缺、七对与刮风下雨计分",true,16),
  MahjongRule("guangdong","广东","广东麻将","推倒胡 · 鸡平胡",true,false,false,true,true,"保留字牌；可吃碰杠；以推倒胡和鸡平胡为基础"),
  MahjongRule("guangzhou","广东","广州麻将","鸡平胡",true,false,false,true,true,"广州常见鸡平胡规则配置"),
  MahjongRule("changsha","湖南","长沙麻将","红中麻将",true,false,false,false,true,"红中玩法配置；红中作为特殊牌"),
