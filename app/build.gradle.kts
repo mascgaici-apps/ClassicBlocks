@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 109
-        versionName = "2.08"
-        // 2.08 corrects traditional 7/8 bamboo and 6/7 circle layouts in monochrome.
+        versionCode = 110
+        versionName = "2.09"
+        // 2.09 audits all mahjong faces and redraws coin pips and bamboo bird in monochrome.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
