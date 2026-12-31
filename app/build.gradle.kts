@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 81
-        versionName = "1.80"
-        // 1.80 handles concealed four-of-a-kind as a kong in theoretical maximum fan decomposition.
+        versionCode = 82
+        versionName = "1.81"
+        // 1.81 calculates Sichuan theoretical maximum fan from legal winning waits.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
