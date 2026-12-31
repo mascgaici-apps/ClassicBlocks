@@ -478,7 +478,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
     points.forEachIndexed{i,pt->
      val px=r.left+w*(.22f+pt.first*.56f);val py=r.top+h*(.17f+pt.second*.66f)
      val rad=min(w*.105f,h*.052f)
-     p.color=if(t.value%2==0 && i%2==0)Color.rgb(65,65,65) else ink
+     p.color=ink
      c.drawCircle(px,py,rad,p)
      p.color=Color.rgb(218,218,210);c.drawCircle(px,py,rad*.48f,p)
      p.color=ink;p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(.6f*d,w*.018f);c.drawCircle(px,py,rad*.78f,p);p.style=Paint.Style.FILL
@@ -521,8 +521,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private fun drawTraditionalBamboo(c:Canvas,r:RectF,value:Int){
   val w=r.width();val h=r.height()
   data class Stalk(val x:Float,val y:Float,val angle:Float=0f,val red:Boolean=false)
-  val green=Color.rgb(25,92,61)
-  val red=Color.rgb(155,42,38)
+  val green=Color.rgb(28,28,28)
+  val red=Color.rgb(28,28,28)
   val positions:List<Stalk> = when(value){
    2->listOf(Stalk(.32f,.50f),Stalk(.68f,.50f))
    3->listOf(Stalk(.50f,.22f),Stalk(.27f,.76f),Stalk(.73f,.76f))
