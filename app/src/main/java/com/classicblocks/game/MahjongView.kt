@@ -128,6 +128,22 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   return false
  }
  private fun maxSichuanFan(hand:List<MTile>,seat:Int):Int{
+  // 查大叫 evaluates the best legal completion, not the unfinished 13-tile waiting hand.
+  val openCount=openMelds[seat].size
+  if(openCount>4)return 0
+  val completeSize=3*(4-openCount)+2
+  if(hand.size==completeSize)return maxSichuanFanComplete(hand,seat)
+  if(hand.size!=completeSize-1)return 0
+  var best=0
+  for(suit in 0..2)for(value in 1..9){
+   val tile=MTile(suit,value)
+   if(tileCountInPlay(tile.code)>=4)continue
+   val completed=hand+tile
+   if(isWin(completed,seat))best=maxOf(best,maxSichuanFanComplete(completed,seat))
+  }
+  return best
+ }
+ private fun maxSichuanFanComplete(hand:List<MTile>,seat:Int):Int{
   // Chengdu-style common fan table: base hand pattern + roots; no event bonus in 查大叫.
   val open=openMelds[seat]
   val openCount=open.size
