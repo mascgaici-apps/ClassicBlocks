@@ -111,37 +111,44 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
  private fun redirectKongPayments(winners:List<Int>,source:Int){
   if(winners.isEmpty()||source !in 0..3||lastKongTransfers.isEmpty())return
   val winningSeats=winners.distinct()
-  val originals=lastKongTransfers
-  originals.forEach{transfer->
+  // 连续杠先合并成一个总池，再由多家和牌者平分，避免逐笔拆分造成重复补差。
+  val originals=lastKongTransfers.mapNotNull{transfer->
    val index=transfers.indexOfLast{it==transfer}
-   if(index<0)return@forEach
-   transfers.removeAt(index)
-   // Keep the original payer debit, but redirect the recipient away from the konger.
+   if(index<0)null else{transfers.removeAt(index);transfer}
+  }
+  if(originals.isEmpty()){lastKongTransfers=emptyList();return}
+  originals.forEach{transfer->
    scores[transfer.to]-=transfer.points
    roundDelta[transfer.to]-=transfer.points
-   // A payer who is also a winner receives their own allocated share back.
-   val recipients=winningSeats
-   if(recipients.isEmpty()){
-    scores[transfer.from]+=transfer.points
-    roundDelta[transfer.from]+=transfer.points
-    settlementLog.add("杠上炮：${seatName(transfer.from)}收回本次杠分 ${transfer.points} 分")
-   }else{
-    val share=transfer.points/recipients.size
-    var remainder=transfer.points%recipients.size
-    recipients.forEach{receiver->
-     val payerShare=share+(if(remainder>0){remainder--;1}else 0)
-     if(payerShare>0){
-      scores[receiver]+=payerShare;roundDelta[receiver]+=payerShare
-      transfers.add(MTransfer(transfer.from,receiver,payerShare,"杠上炮转移"))
-      settlementLog.add("杠上炮：${seatName(transfer.from)} → ${seatName(receiver)}：$payerShare 分（杠分转移）")
+  }
+  val total=originals.sumOf{it.points}
+  val baseShare=total/winningSeats.size
+  val remainder=total%winningSeats.size
+  val remaining=originals.map{it.points}.toMutableList()
+  winningSeats.forEachIndexed{index,receiver->
+   val target=baseShare+(if(index<remainder)1 else 0)
+   var need=target
+   for(payerIndex in originals.indices){
+    if(need<=0)break
+    val allocated=minOf(need,remaining[payerIndex])
+    if(allocated>0){
+     val payer=originals[payerIndex].from
+     if(payer==receiver){
+      // 赢家本人此前支付的杠分，按其分摊额返还。
+      scores[receiver]+=allocated;roundDelta[receiver]+=allocated
+      settlementLog.add("杠上炮：${seatName(receiver)}收回本人分摊的杠分 $allocated 分")
      }else{
-      // If integer division leaves a winner with zero, the discarder supplies the minimum one point.
-      scores[source]-=1;roundDelta[source]-=1
-      scores[receiver]+=1;roundDelta[receiver]+=1
-      transfers.add(MTransfer(source,receiver,1,"杠上炮转移补差"))
-      settlementLog.add("杠上炮：${seatName(source)}补足 1 分给${seatName(receiver)}")
+      scores[receiver]+=allocated;roundDelta[receiver]+=allocated
+      transfers.add(MTransfer(payer,receiver,allocated,"杠上炮转移"))
+      settlementLog.add("杠上炮：${seatName(payer)} → ${seatName(receiver)}：$allocated 分（杠分转移）")
      }
+     remaining[payerIndex]-=allocated
+     need-=allocated
     }
+   }
+   if(target==0){
+    // 总杠分不足以让每位赢家分到至少1分时，由点炮方补足。
+    addTransfer(source,receiver,1,"杠上炮转移补差")
    }
   }
   lastKongTransfers=emptyList()
