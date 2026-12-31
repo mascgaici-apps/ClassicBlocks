@@ -540,7 +540,14 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    5->listOf(Stalk(.29f,.25f),Stalk(.71f,.25f),Stalk(.50f,.50f,red=true),Stalk(.29f,.75f),Stalk(.71f,.75f))
    6->listOf(Stalk(.29f,.20f),Stalk(.71f,.20f),Stalk(.29f,.50f),Stalk(.71f,.50f),Stalk(.29f,.80f),Stalk(.71f,.80f))
    7->listOf(Stalk(.50f,.17f,red=true),Stalk(.29f,.47f),Stalk(.71f,.47f),Stalk(.29f,.70f),Stalk(.71f,.70f),Stalk(.29f,.88f),Stalk(.71f,.88f))
-   8->listOf(Stalk(.17f,.29f,42f),Stalk(.39f,.43f,-42f),Stalk(.61f,.43f,42f),Stalk(.83f,.29f,-42f),Stalk(.17f,.71f,-42f),Stalk(.39f,.57f,42f),Stalk(.61f,.57f,-42f),Stalk(.83f,.71f,42f))
+   // 八条按传统“BMW”竹索纹样绘制：上下两组各由两根外侧竖竹和两根内侧斜竹组成。
+   // 上组形成正 M，下组形成倒 M/W；外侧竖竹不能被斜竹替代。
+   8->listOf(
+    Stalk(.18f,.27f),Stalk(.82f,.27f),
+    Stalk(.39f,.30f,45f),Stalk(.61f,.30f,-45f),
+    Stalk(.18f,.73f),Stalk(.82f,.73f),
+    Stalk(.39f,.70f,-45f),Stalk(.61f,.70f,45f)
+   )
    else->listOf(Stalk(.20f,.18f),Stalk(.50f,.18f,red=true),Stalk(.80f,.18f),Stalk(.20f,.50f),Stalk(.50f,.50f,red=true),Stalk(.80f,.50f),Stalk(.20f,.82f),Stalk(.50f,.82f,red=true),Stalk(.80f,.82f))
   }
   // Eight bamboo: two opposed four-stalk zigzags, forming M and inverted-M motifs.
