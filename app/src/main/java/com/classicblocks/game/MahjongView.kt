@@ -140,7 +140,9 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   if(winningTile!=null&&completed.count{it.code==winningTile.code}<4)completed.add(winningTile)
   val fan=maxSichuanFanComplete(completed,seat)
   val eventFan=if(kind.contains("杠上")||kind=="抢杠胡")1 else 0
-  return 1 shl (fan+eventFan).coerceAtMost(10)
+  val basic=1 shl (fan+eventFan).coerceAtMost(3)
+  // Official Sichuan competition scoring adds one base point to every payer on self-draw.
+  return basic+if(kind=="自摸"||kind=="杠上开花")1 else 0
  }
  private fun settleWin(winners:List<Int>,source:Int,kind:String){
   val unique=winners.distinct().filter{it in 0..3}
@@ -217,7 +219,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   var best=0
   if(rule.sevenPairs&&openCount==0&&hand.size==14&&counts.sumOf{it/2}==7&&counts.all{it==0||it==2||it==4}){
    val clean=hand.all{it.suit<3}&&hand.map{it.suit}.distinct().size==1
-   best=maxOf(best,if(clean)4 else 2)
+   val pairFan=2+(if(clean)2 else 0)
+   best=maxOf(best,pairFan)
   }
   val groups=mutableListOf<List<MTile>>()
   fun score(pair:MTile){
@@ -227,15 +230,18 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    val allTriplets=melds.all{g->g.size==4||g.all{it.code==g.first().code}}
    val duiDui=allTriplets
    val jiangDui=duiDui&&all.all{it.value in listOf(2,5,8)}
-   val base=when{
+   val base=if(rule.id=="sichuan"){
+    // T/TFMJ 01—2024: Qingyise 2 fan and big-pairs 1 fan combine.
+    (if(pure)2 else 0)+(if(duiDui)1 else 0)
+   }else when{
     jiangDui->3
     pure&&duiDui->3
     pure->2
     duiDui->1
     else->0
    }
-   // 带幺九：将牌为 1/9，且每一组都是 1/9 刻杠或 123/789 边端顺。
-   val yaoJiu=(pair.value==1||pair.value==9)&&melds.all{group->
+   // 带幺九仅保留在成都地方玩法，不计入2024四川竞赛番种。
+   val yaoJiu=rule.id!="sichuan"&&(pair.value==1||pair.value==9)&&melds.all{group->
     val values=group.map{it.value}.toSet()
     val triplet=group.all{it.code==group.first().code}&&(group.first().value==1||group.first().value==9)
     val terminalRun=values==setOf(1,2,3)||values==setOf(7,8,9)
@@ -267,7 +273,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    }
   }
   split(4-openCount,null)
-  return (best+roots).coerceAtMost(10)
+  return (best+roots).coerceAtMost(if(rule.id=="sichuan")3 else 10)
  }
  private fun settleSichuanDraw(){
   val active=(0..3).filter{it !in wonSeats}
