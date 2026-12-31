@@ -26,6 +26,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     private val next = RectF()
     private var pieces: MutableList<Piece?> = MutableList(3) { Piece(listOf(0 to 0)) }
     private var level = prefs.getInt("unlocked_level", 1).coerceIn(1, 50)
+    private val allSymbolTypes = (1..5).toList()
     private val goalTypes = mutableListOf<Int>()
     private val goalTargets = linkedMapOf<Int, Int>()
     private val collectedByType = linkedMapOf<Int, Int>()
@@ -117,7 +118,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         val random = Random(level * 7919)
         markRandom = random
         goalTypes.clear(); goalTargets.clear(); collectedByType.clear()
-        val availableTypes = (1..5).shuffled(random)
+        val availableTypes = allSymbolTypes.shuffled(random)
         val goalCount = when { level <= 5 -> 1; level <= 15 -> 2; else -> random.nextInt(2, 4) }
         val countRange = when {
             level <= 5 -> 20..55
@@ -136,7 +137,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
                 val keep = (c + r + level) % 10 < density
                 if (keep) {
                     board[r][c] = true
-                    if (random.nextInt(100) < 58) marks[r][c] = goalTypes.random(random)
+                    if (random.nextInt(100) < 58) marks[r][c] = allSymbolTypes.random(random)
                 }
             }
         }
@@ -144,7 +145,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         if (level >= 6) repeat((level / 6).coerceAtMost(5)) {
             val r = random.nextInt(1, 5); val c = random.nextInt(10)
             board[r][c] = true
-            if (random.nextInt(100) < 58) marks[r][c] = goalTypes.random(random)
+            if (random.nextInt(100) < 58) marks[r][c] = allSymbolTypes.random(random)
         }
         pieces = MutableList(3) { Piece(shapesForLevel().random(random)) }
         selected = -1; dragging = false; preview = null
@@ -164,7 +165,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         p.cells.forEach { (r,c) ->
             board[row+r][col+c] = true
             // New blocks can carry this level's target symbols too.
-            marks[row+r][col+c] = if (markRandom.nextInt(100) < 62) goalTypes.random(markRandom) else 0
+            marks[row+r][col+c] = if (markRandom.nextInt(100) < 62) allSymbolTypes.random(markRandom) else 0
         }
         val rows = (0..9).filter { r -> (0..9).all { c -> board[r][c] } }
         val cols = (0..9).filter { c -> (0..9).all { r -> board[r][c] } }
