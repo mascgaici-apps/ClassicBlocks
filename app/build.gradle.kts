@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 114
-        versionName = "2.13"
-        // 2.13 adds non-target symbols to stage boards and placed pieces.
+        versionCode = 115
+        versionName = "2.14"
+        // 2.14 adapts random piece size to board occupancy and no-clear streaks.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
