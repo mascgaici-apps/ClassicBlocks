@@ -99,6 +99,19 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     }
 
     private fun loadLevel() {
+        // Restart always reconstructs this level from its deterministic seed:
+        // original preset board, original goals and original three starting pieces.
+        // Clear every run-local value, but preserve the current level and unlock progress.
+        removeCallbacks(lineClearAnimator)
+        score = 0
+        clearingRows = IntArray(0)
+        clearingCols = IntArray(0)
+        lineClearActive = false
+        lineClearPhase = 0
+        pendingPieceIndex = -1
+        selected = -1
+        dragging = false
+        preview = null
         for (r in 0..9) { board[r].fill(false); marks[r].fill(0) }
         // Each level has 1-3 separate symbol goals; counts scale with difficulty.
         val random = Random(level * 7919)
