@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 97
-        versionName = "1.96"
-        // 1.96 excludes immediate-rain added kongs from kong scoring.
+        versionCode = 98
+        versionName = "1.97"
+        // 1.97 adds sea-bottom self-draw and discard scoring.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
