@@ -485,7 +485,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
     }
    }
    2->{
-    // Traditional bamboo pips: slim segmented stalks; one-bamboo is a distinctive bird motif.
+    // Bamboo suit uses recognizable segmented bamboo stalks, not the circle-suit pip renderer.
     if(t.value==1){
      val bx=cx; val by=cy
      p.color=ink
@@ -498,15 +498,24 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
      c.drawLine(bx+w*.08f,by-h*.02f,bx+w*.25f,by-h*.15f,p)
      p.color=Color.rgb(218,218,210);c.drawCircle(bx+w*.005f,by-h*.085f,w*.018f,p)
     }else{
-     val points=mahjongPipPoints(t.value)
+     val points=mahjongBambooPoints(t.value)
      points.forEachIndexed{i,pt->
-      val px=r.left+w*(.22f+pt.first*.56f);val py=r.top+h*(.17f+pt.second*.66f)
-      val bw=maxOf(2.0f*d,w*.075f);val bh=maxOf(7*d,h*.13f)
-      p.color=if(i%3==1)Color.rgb(78,78,78) else ink
-      c.drawRoundRect(RectF(px-bw/2,py-bh/2,px+bw/2,py+bh/2),bw/45f,bw/45f,p)
-      p.color=Color.rgb(218,218,210);p.strokeWidth=maxOf(.6f*d,w*.018f)
-      c.drawLine(px-bw*.46f,py-bh*.22f,px+bw*.46f,py-bh*.22f,p)
-      c.drawLine(px-bw*.46f,py+bh*.22f,px+bw*.46f,py+bh*.22f,p)
+      val px=r.left+w*(.13f+pt.first*.74f);val py=r.top+h*(.10f+pt.second*.80f)
+      val bw=maxOf(2.4f*d,w*.105f);val bh=maxOf(8.5f*d,h*.145f)
+      val stalk=RectF(px-bw/2,py-bh/2,px+bw/2,py+bh/2)
+      p.color=if(i%3==1)Color.rgb(88,88,82) else ink
+      c.drawRoundRect(stalk,bw*.42f,bw*.42f,p)
+      // Two pale joints and a slim highlight make every mark read as a bamboo segment.
+      p.color=Color.rgb(218,218,210);p.strokeWidth=maxOf(.65f*d,w*.018f)
+      c.drawLine(px-bw*.42f,py-bh*.19f,px+bw*.42f,py-bh*.19f,p)
+      c.drawLine(px-bw*.42f,py+bh*.19f,px+bw*.42f,py+bh*.19f,p)
+      p.color=Color.rgb(155,155,148);p.strokeWidth=maxOf(.45f*d,w*.012f)
+      c.drawLine(px-bw*.12f,py-bh*.34f,px-bw*.12f,py+bh*.34f,p)
+      // Small alternating leaves reinforce the bamboo motif without crowding the tile.
+      p.color=if(i%2==0)ink else Color.rgb(88,88,82)
+      p.strokeWidth=maxOf(.8f*d,w*.022f)
+      val side=if(i%2==0)1f else -1f
+      c.drawLine(px+side*bw*.30f,py-bh*.16f,px+side*bw*.92f,py-bh*.43f,p)
      }
     }
    }
@@ -526,6 +535,22 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
     }
    }
   }
+ }
+ private fun mahjongBambooPoints(value:Int):List<Pair<Float,Float>>{
+  // Conventional count layouts: two to nine distinct stalk marks, spaced for the narrow tile face.
+  val layouts=listOf(
+   emptyList(),
+   emptyList(),
+   listOf(.30f to .20f,.70f to .80f),
+   listOf(.50f to .16f,.27f to .76f,.73f to .76f),
+   listOf(.28f to .22f,.72f to .22f,.28f to .78f,.72f to .78f),
+   listOf(.28f to .20f,.72f to .20f,.50f to .50f,.28f to .80f,.72f to .80f),
+   listOf(.28f to .16f,.72f to .16f,.28f to .50f,.72f to .50f,.28f to .84f,.72f to .84f),
+   listOf(.25f to .16f,.75f to .16f,.25f to .50f,.75f to .50f,.25f to .84f,.75f to .84f,.50f to .50f),
+   listOf(.28f to .12f,.72f to .12f,.28f to .37f,.72f to .37f,.28f to .63f,.72f to .63f,.28f to .88f,.72f to .88f),
+   listOf(.18f to .15f,.50f to .15f,.82f to .15f,.18f to .50f,.50f to .50f,.82f to .50f,.18f to .85f,.50f to .85f,.82f to .85f)
+  )
+  return layouts[value.coerceIn(1,9)]
  }
  private fun mahjongPipPoints(value:Int):List<Pair<Float,Float>>{
   val base=listOf(
