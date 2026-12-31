@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 86
-        versionName = "1.85"
-        // 1.85 fixes isolated-tile detection in Mahjong AI discard evaluation.
+        versionCode = 87
+        versionName = "1.86"
+        // 1.86 includes the Mahjong live-wall tile count in wait availability checks.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
