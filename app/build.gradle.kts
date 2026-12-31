@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 89
-        versionName = "1.88"
-        // 1.88 applies Mahjong fan and root scoring to Sichuan win settlement.
+        versionCode = 90
+        versionName = "1.89"
+        // 1.89 redirects the current kong payments to the winner on a kong discard.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
