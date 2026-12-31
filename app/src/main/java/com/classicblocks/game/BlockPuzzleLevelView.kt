@@ -32,6 +32,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     private val collectedByType = linkedMapOf<Int, Int>()
     private var markRandom: Random = Random(0)
     private var score = 0
+    private var placementsSinceClear = 0
     private var selected = -1
     private var dragging = false
     private var dragX = 0f
@@ -100,6 +101,7 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
     }
 
     private fun loadLevel() {
+        placementsSinceClear = 0
         // Restart always reconstructs this level from its deterministic seed:
         // original preset board, original goals and original three starting pieces.
         // Clear every run-local value, but preserve the current level and unlock progress.
@@ -147,9 +149,26 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
             board[r][c] = true
             if (random.nextInt(100) < 58) marks[r][c] = allSymbolTypes.random(random)
         }
-        pieces = MutableList(3) { Piece(shapesForLevel().random(random)) }
+        pieces = MutableList(3) { nextStagePiece(random) }
         selected = -1; dragging = false; preview = null
         invalidate()
+    }
+
+    // Stage pieces remain random; only their maximum size responds to board pressure.
+    private fun nextStagePiece(random: Random = Random.Default): Piece {
+        val occupied = board.sumOf { row -> row.count { it } }
+        val ratio = occupied / 100f
+        val maxCells = when {
+            ratio >= .82f -> 3
+            ratio >= .70f -> 4
+            ratio >= .56f -> 5
+            ratio >= .42f -> 6
+            placementsSinceClear >= 7 -> 4
+            placementsSinceClear >= 5 -> 5
+            else -> 9
+        }
+        val candidates = shapesForLevel().filter { it.size <= maxCells }
+        return Piece((candidates.ifEmpty { simpleShapes.filter { it.size <= 3 } }).random(random))
     }
 
     private fun dims(p: Piece) = (p.cells.maxOf { it.first } + 1) to (p.cells.maxOf { it.second } + 1)
@@ -204,9 +223,10 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         }
         val gained = gainedByType.values.sum()
         score+=p.cells.size+lineCount*10+gained*5
+        placementsSinceClear = if (lineCount > 0) 0 else placementsSinceClear + 1
         pieces[index]=null;selected=-1;dragging=false;preview=null
         if(goalsComplete()) prefs.edit().putInt("unlocked_level",max(prefs.getInt("unlocked_level",1),(level+1).coerceAtMost(50))).apply()
-        else if(pieces.all{it==null}) pieces=MutableList(3){Piece(shapesForLevel().random())}
+        else if(pieces.all{it==null}) pieces=MutableList(3){nextStagePiece()}
         invalidate()
     }
 
