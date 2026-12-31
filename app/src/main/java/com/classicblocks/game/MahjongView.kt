@@ -639,7 +639,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   // Win claims are checked before any lower-priority meld claim.
   val order=(1..3).map{(discarder+it)%4}.filter{it !in wonSeats}
   val ronSeats=order.filter{canRon(tile,it)}
-  if(ronSeats.isEmpty())lastKongTransfers=emptyList()
+  // Only the discard immediately following a kong can trigger 杠上炮 transfer; do not carry an old kong pool across later blood-battle wins.
+  if(ronSeats.isEmpty()||!lastDiscardWasKongDraw)lastKongTransfers=emptyList()
   if(ronSeats.isNotEmpty()){
    if(rule.blood){
     pendingRonSeats=ronSeats.filter{it!=0}.toMutableList()
