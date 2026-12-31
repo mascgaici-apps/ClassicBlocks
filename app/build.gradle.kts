@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 85
-        versionName = "1.84"
-        // 1.84 excludes already-won blood-battle players from Sichuan draw penalties.
+        versionCode = 86
+        versionName = "1.85"
+        // 1.85 fixes isolated-tile detection in Mahjong AI discard evaluation.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
