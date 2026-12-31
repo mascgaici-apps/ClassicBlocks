@@ -533,6 +533,16 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    8->listOf(Stalk(.20f,.27f,-18f),Stalk(.40f,.27f,18f),Stalk(.60f,.27f,-18f),Stalk(.80f,.27f,18f),Stalk(.20f,.73f,18f),Stalk(.40f,.73f,-18f),Stalk(.60f,.73f,18f),Stalk(.80f,.73f,-18f))
    else->listOf(Stalk(.20f,.18f),Stalk(.50f,.18f,red=true),Stalk(.80f,.18f),Stalk(.20f,.50f),Stalk(.50f,.50f,red=true),Stalk(.80f,.50f),Stalk(.20f,.82f),Stalk(.50f,.82f,red=true),Stalk(.80f,.82f))
   }
+  // The eight-bamboo is conventionally a pair of linked M-shaped rows, not eight isolated bars.
+  if(value==8){
+   p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(1.15f*d,w*.026f);p.color=Color.rgb(25,92,61)
+   for(yf in listOf(.27f,.73f)){
+    val xs=listOf(.20f,.40f,.60f,.80f)
+    val ys=listOf(yf+.075f,yf-.075f,yf+.075f,yf-.075f)
+    for(i in 0..2)c.drawLine(r.left+w*xs[i],r.top+h*ys[i],r.left+w*xs[i+1],r.top+h*ys[i+1],p)
+   }
+   p.style=Paint.Style.FILL
+  }
   val bw=min(w*.14f,h*.075f).coerceAtLeast(2.4f)
   val bh=min(h*.205f,w*.31f).coerceAtLeast(7f*d)
   positions.forEach{st->
