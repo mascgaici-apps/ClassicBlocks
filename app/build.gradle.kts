@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 93
-        versionName = "1.92"
-        // 1.92 includes a kong payer who also wins in the shared kong transfer.
+        versionCode = 94
+        versionName = "1.93"
+        // 1.93 aligns official Sichuan cap, additive patterns and self-draw base.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
