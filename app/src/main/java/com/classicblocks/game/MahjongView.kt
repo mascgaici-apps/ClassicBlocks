@@ -127,6 +127,64 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   }
   return false
  }
+ private fun maxSichuanFan(hand:List<MTile>,seat:Int):Int{
+  // Chengdu-style common fan table: base hand pattern + roots; no event bonus in 查大叫.
+  val open=openMelds[seat]
+  val openCount=open.size
+  if(hand.size%3!=2||openCount>4)return 0
+  val allTiles=hand+open.flatten()
+  if(allTiles.isEmpty())return 0
+  val counts=IntArray(40);hand.forEach{counts[it.code]++}
+  val roots=run{
+   val total=IntArray(40)
+   allTiles.forEach{total[it.code]++}
+   total.count{it==4}
+  }
+  val oneSuit=allTiles.map{it.suit}.distinct().size==1 && allTiles.all{it.suit<3}
+  var best=0
+  if(openCount==0&&hand.size==14&&counts.sumOf{it/2}==7&&counts.all{it==0||it==2||it==4}){
+   val clean=hand.map{it.suit}.distinct().size==1
+   best=maxOf(best,if(clean)4 else 2)
+  }
+  val groups=mutableListOf<List<MTile>>()
+  fun score(pair:MTile){
+   val melds=open+groups
+   val all=hand+open.flatten()
+   val pure=all.isNotEmpty()&&all.all{it.suit==all.first().suit}
+   val allTriplets=melds.all{g->g.size==4||g.all{it.code==g.first().code}}
+   val duiDui=allTriplets
+   val jiangDui=duiDui&&all.all{it.value in listOf(2,5,8)}
+   val base=when{
+    jiangDui->3
+    pure&&duiDui->3
+    pure->2
+    duiDui->1
+    else->0
+   }
+   best=maxOf(best,base)
+  }
+  fun split(needed:Int,pair:MTile?){
+   val idx=(1 until counts.size).firstOrNull{counts[it]>0}
+   if(idx==null){if(needed==0&&pair!=null)score(pair);return}
+   if(needed<=0)return
+   val tile=MTile(idx/10,idx%10)
+   if(pair==null&&counts[idx]>=2){
+    counts[idx]-=2;split(needed,tile);counts[idx]+=2
+   }
+   if(counts[idx]>=3){
+    counts[idx]-=3;groups.add(listOf(tile,tile,tile));split(needed-1,pair);groups.removeAt(groups.lastIndex);counts[idx]+=3
+   }
+   val suit=idx/10;val value=idx%10
+   if(suit<3&&value in 1..7&&counts[idx+1]>0&&counts[idx+2]>0){
+    counts[idx]--;counts[idx+1]--;counts[idx+2]--
+    groups.add(listOf(tile,MTile(suit,value+1),MTile(suit,value+2)))
+    split(needed-1,pair)
+    groups.removeAt(groups.lastIndex);counts[idx]++;counts[idx+1]++;counts[idx+2]++
+   }
+  }
+  split(4-openCount,null)
+  return (best+roots).coerceAtMost(10)
+ }
  private fun settleSichuanDraw(){
   val active=(0..3).filter{it !in wonSeats}
   if(active.size<2)return
@@ -138,7 +196,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   flowerPigs.forEach{payer->clean.forEach{receiver->addTransfer(payer,receiver,rule.flowerPigPenalty,"查花猪")}}
   val ready=active.filter{it !in flowerPigs && isListening(it)}
   val notReady=active.filter{it !in flowerPigs && it !in ready}
-  notReady.forEach{payer->ready.forEach{receiver->addTransfer(payer,receiver,1,"查大叫（基础分）")}}
+  notReady.forEach{payer->ready.forEach{receiver->\n   val fan=maxSichuanFan(hands[receiver],receiver)\n   val points=1 shl fan.coerceAtMost(10)\n   addTransfer(payer,receiver,points,"查大叫（理论最大番：$fan）")\n  }}
   val refundTargets=(flowerPigs+notReady).toSet()
   val kongReceipts=transfers.filter{it.reason=="暗杠"||it.reason=="明杠"||it.reason=="加杠"}.filter{it.to in refundTargets}
   kongReceipts.forEach{t->addTransfer(t.to,t.from,t.points,"退还杠分",false)}
