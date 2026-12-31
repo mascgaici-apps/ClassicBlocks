@@ -466,29 +466,29 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   when(t.suit){
    0->{
     // Traditional character tile: numeral in the upper field, 萬 in a smaller lower field.
-    val nums=listOf("","一","二","三","四","五","六","七","八","九")
+    val nums=listOf("","一","二","三","四","伍","六","七","八","九")
     val numberSize=min(w*.48f,h*.265f)
     val unitSize=min(w*.30f,h*.17f)
     text(c,nums[t.value],cx,r.top+h*.455f,numberSize,ink)
     text(c,"萬",cx,r.top+h*.755f,unitSize,ink)
    }
    1->{
-    // Circle-suit tiles use the familiar pip layouts, rendered as concentric ink rings.
-    val points=mahjongPipPoints(t.value)
-    points.forEachIndexed{i,pt->
-     val px=r.left+w*(.22f+pt.first*.56f);val py=r.top+h*(.17f+pt.second*.66f)
-     val rad=min(w*.105f,h*.052f)
-     p.color=ink
-     c.drawCircle(px,py,rad,p)
-     p.color=Color.rgb(218,218,210);c.drawCircle(px,py,rad*.48f,p)
-     p.color=ink;p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(.6f*d,w*.018f);c.drawCircle(px,py,rad*.78f,p);p.style=Paint.Style.FILL
+    // Traditional tong suit: each pip is a coin-like concentric ring with a square cash-hole.
+    if(t.value==1){
+     drawMahjongCoin(c,cx,cy,min(w*.225f,h*.112f),true)
+    }else{
+     val points=mahjongPipPoints(t.value)
+     points.forEach{pt->
+      val px=r.left+w*(.14f+pt.first*.72f);val py=r.top+h*(.09f+pt.second*.82f)
+      drawMahjongCoin(c,px,py,min(w*.115f,h*.057f),false)
+     }
     }
    }
    2->{
     // Traditional bamboo suit: 1 is the bird; 2-9 are countable, outlined bamboo stalks.
     if(t.value==1){
      val bx=cx; val by=cy
-     p.color=Color.rgb(25,70,52)
+     p.color=Color.rgb(28,28,28)
      c.drawOval(RectF(bx-w*.15f,by-h*.02f,bx+w*.13f,by+h*.13f),p)
      c.drawCircle(bx-w*.025f,by-h*.075f,w*.075f,p)
      p.strokeWidth=maxOf(1f*d,w*.025f)
@@ -542,7 +542,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    val body=RectF(x-bw/2,y-bh/2,x+bw/2,y+bh/2)
    p.style=Paint.Style.FILL;p.color=if(st.red)red else green
    c.drawRoundRect(body,bw*.43f,bw*.43f,p)
-   p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(.75f*d,w*.018f);p.color=Color.rgb(20,48,36)
+   p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(.75f*d,w*.018f);p.color=Color.rgb(28,28,28)
    c.drawRoundRect(body,bw*.43f,bw*.43f,p)
    p.style=Paint.Style.FILL
    // Pale bamboo joints and a narrow central highlight make each stalk legible at small sizes.
@@ -555,19 +555,36 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    c.restore()
   }
  }
+ private fun drawMahjongCoin(c:Canvas,x:Float,y:Float,rad:Float,ornate:Boolean){
+  // Monochrome coin motif: dark rim, pale ring, inner rim and a square cash-hole.
+  p.style=Paint.Style.FILL;p.color=Color.rgb(28,28,28);c.drawCircle(x,y,rad,p)
+  p.color=Color.rgb(218,218,210);c.drawCircle(x,y,rad*.82f,p)
+  p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(.75f*d,rad*.12f);p.color=Color.rgb(28,28,28)
+  c.drawCircle(x,y,rad*.66f,p)
+  p.style=Paint.Style.FILL;p.color=Color.rgb(28,28,28)
+  val hole=rad*(if(ornate).27f else .24f)
+  c.drawRect(x-hole,y-hole,x+hole,y+hole,p)
+  p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(.5f*d,rad*.07f);p.color=Color.rgb(218,218,210)
+  c.drawRect(x-hole*.55f,y-hole*.55f,x+hole*.55f,y+hole*.55f,p)
+  if(ornate){
+   p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(.65f*d,rad*.075f);p.color=Color.rgb(28,28,28)
+   c.drawCircle(x,y,rad*.94f,p)
+   for(i in 0..7){c.save();c.rotate(i*45f,x,y);c.drawLine(x,y-rad*.98f,x,y-rad*.82f,p);c.restore()}
+  }
+  p.style=Paint.Style.FILL
+ }
  private fun mahjongPipPoints(value:Int):List<Pair<Float,Float>>{
-  val base=listOf(
-   listOf(.5f to .5f),
-   listOf(.25f to .22f,.75f to .78f),
-   listOf(.25f to .22f,.5f to .5f,.75f to .78f),
-   listOf(.25f to .22f,.75f to .22f,.25f to .78f,.75f to .78f),
-   listOf(.25f to .22f,.75f to .22f,.5f to .5f,.25f to .78f,.75f to .78f),
-   listOf(.32f to .23f,.68f to .23f,.25f to .57f,.75f to .57f,.25f to .82f,.75f to .82f),
-   listOf(.25f to .15f,.50f to .27f,.75f to .39f,.25f to .66f,.75f to .66f,.25f to .85f,.75f to .85f),
-   listOf(.25f to .16f,.75f to .16f,.25f to .39f,.75f to .39f,.25f to .61f,.75f to .61f,.25f to .84f,.75f to .84f),
-   listOf(.25f to .16f,.5f to .16f,.75f to .16f,.25f to .5f,.5f to .5f,.75f to .5f,.25f to .84f,.5f to .84f,.75f to .84f)
-  )
-  return base[(value-1).coerceIn(0,8)]
+  // Traditional Chinese pip positions, normalized to the tile's inner face.
+  return when(value){
+   2->listOf(.30f to .20f,.70f to .80f)
+   3->listOf(.27f to .18f,.50f to .50f,.73f to .82f)
+   4->listOf(.28f to .22f,.72f to .22f,.28f to .78f,.72f to .78f)
+   5->listOf(.28f to .20f,.72f to .20f,.50f to .50f,.28f to .80f,.72f to .80f)
+   6->listOf(.28f to .16f,.72f to .16f,.28f to .50f,.72f to .50f,.28f to .84f,.72f to .84f)
+   7->listOf(.25f to .13f,.50f to .25f,.75f to .37f,.28f to .65f,.72f to .65f,.28f to .86f,.72f to .86f)
+   8->listOf(.28f to .12f,.72f to .12f,.28f to .37f,.72f to .37f,.28f to .63f,.72f to .63f,.28f to .88f,.72f to .88f)
+   else->listOf(.25f to .14f,.50f to .14f,.75f to .14f,.25f to .50f,.50f to .50f,.75f to .50f,.25f to .86f,.50f to .86f,.75f to .86f)
+  }
  }
  private fun drawBacks(c:Canvas,x:Float,y:Float,n:Int,horizontal:Boolean){
   val count=min(n,9)
