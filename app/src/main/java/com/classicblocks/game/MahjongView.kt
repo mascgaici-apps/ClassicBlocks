@@ -480,6 +480,8 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
   fun meld(a:IntArray,needed:Int):Boolean{
    val i=(1 until a.size).firstOrNull{a[it]>0}?:return needed==0
    if(needed<=0)return false
+   // A concealed kong is four identical tiles and occupies one meld slot.
+   if(a[i]>=4){a[i]-=4;if(meld(a,needed-1))return true;a[i]+=4}
    if(a[i]>=3){a[i]-=3;if(meld(a,needed-1))return true;a[i]+=3}
    val suit=i/10;val v=i%10
    if(suit<3&&v<=7&&a[i+1]>0&&a[i+2]>0){
