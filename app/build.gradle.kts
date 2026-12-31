@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 108
-        versionName = "2.07"
-        // 2.07 redraws bamboo tiles using traditional, countable bamboo-stalk patterns.
+        versionCode = 109
+        versionName = "2.08"
+        // 2.08 corrects traditional 7/8 bamboo and 6/7 circle layouts in monochrome.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
