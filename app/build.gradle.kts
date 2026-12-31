@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 107
-        versionName = "2.06"
-        // 2.06 redraws bamboo-suit pips as clear, segmented stalk motifs.
+        versionCode = 108
+        versionName = "2.07"
+        // 2.07 redraws bamboo tiles using traditional, countable bamboo-stalk patterns.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
