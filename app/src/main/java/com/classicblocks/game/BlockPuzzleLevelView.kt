@@ -331,10 +331,9 @@ class BlockPuzzleLevelView(context: Context, private val onHome: () -> Unit) : V
         val (centerX,centerY)=BlockPuzzleDragGeometry.previewCenter(
             x,y,rows,cols,dragUnit,dragAnchorX,dragAnchorY
         )
-        if(!boardRect.contains(centerX,centerY)){preview=null;return}
-        val row=floor((centerY-boardRect.top)/cell).toInt().coerceIn(0,9)
-        val col=floor((centerX-boardRect.left)/cell).toInt().coerceIn(0,9)
-        val at=origin(p,row,col);preview=if(fits(p,at.first,at.second))at else null
+        preview=BlockPuzzleDragGeometry.snapToLegalOrigin(
+            centerX,centerY,boardRect.left,boardRect.top,cell,rows,cols,preview
+        ){row,col->fits(p,row,col)}
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
         when(e.actionMasked) {
