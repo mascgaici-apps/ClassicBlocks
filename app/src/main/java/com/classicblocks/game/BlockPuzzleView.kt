@@ -24,6 +24,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     private var best = prefs.getInt("best_$mode", 0)
     private var currentLevel = prefs.getInt("unlocked_level", 1).coerceIn(1, 50)
     private var clearedLines = 0
+    private var placementsSinceClear = 0
     private var levelComplete = false
     private var startedAt = 0L
     private var timeExpired = false
@@ -108,6 +109,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     private fun newGame() {
         for (r in 0..9) board[r].fill(false)
         score = 0; selected = -1; gameOver = false; dragging = false; levelComplete = false; timeExpired = false; clearedLines = 0
+        placementsSinceClear = 0
         startedAt = SystemClock.elapsedRealtime()
         best = prefs.getInt("best_$mode", 0)
         pieces = MutableList(3) { randomPiece() }
@@ -124,7 +126,22 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
     // Normal adds larger, more demanding five-cell combinations.
     private val normalShapeIndexes = simpleShapeIndexes + listOf(13, 14, 15, 16, 17)
     // Use the complete shape set verified in classic hard-mode play.
-    private fun randomPiece(): Piece = Piece(shapes[Random.nextInt(shapes.size)])
+    // Random piece size follows board pressure; it does not search for a shape that fits a particular gap.
+    private fun randomPiece(): Piece {
+        val occupied = board.sumOf { row -> row.count { it } }
+        val ratio = occupied / 100f
+        val maxCells = when {
+            ratio >= .82f -> 3
+            ratio >= .70f -> 4
+            ratio >= .56f -> 5
+            ratio >= .42f -> 6
+            placementsSinceClear >= 7 -> 4
+            placementsSinceClear >= 5 -> 5
+            else -> 9
+        }
+        val candidates = shapes.filter { it.size <= maxCells }
+        return Piece((candidates.ifEmpty { shapes.filter { it.size <= 3 } }).random())
+    }
 
     private fun levelTarget() = 2 + (currentLevel - 1) / 5
     private fun remainingSeconds(): Int = ((timeLimitMs - (SystemClock.elapsedRealtime() - startedAt)).coerceAtLeast(0L) / 1000L).toInt()
@@ -177,6 +194,7 @@ class BlockPuzzleView(context: Context, private val mode: String = "classic", pr
         score += piece.cells.size
         if (cleared > 0) score += cleared * 10 + max(0, cleared - 1) * 5
         clearedLines += cleared
+        placementsSinceClear = if (cleared > 0) 0 else placementsSinceClear + 1
         if (score > best) { best = score; prefs.edit().putInt("best_$mode", best).apply() }
         if (mode == "level" && clearedLines >= levelTarget()) levelComplete = true
         pieces[index] = null
