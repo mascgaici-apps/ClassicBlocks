@@ -17,8 +17,8 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 104
-        versionName = "2.03"
+        versionCode = 105
+        versionName = "2.04"
         // 2.03 requires concealed kongs to be declared before winning-hand decomposition.
     }
     buildTypes {
