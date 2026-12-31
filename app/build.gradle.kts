@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 102
-        versionName = "2.01"
-        // 2.01 limits immediate-rain exemption to concealed-triplet pongs.
+        versionCode = 103
+        versionName = "2.02"
+        // 2.02 pools consecutive kong payments before multi-winner transfer.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
