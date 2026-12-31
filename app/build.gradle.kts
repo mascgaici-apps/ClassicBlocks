@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 83
-        versionName = "1.82"
-        // 1.82 recognizes concealed kongs as a valid meld during Mahjong win validation.
+        versionCode = 84
+        versionName = "1.83"
+        // 1.83 improves Mahjong AI tile efficiency and safer discard selection.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
