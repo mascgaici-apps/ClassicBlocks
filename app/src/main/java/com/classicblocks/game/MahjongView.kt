@@ -109,14 +109,22 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
     settlementLog.add("杠上炮：${seatName(transfer.from)}收回本次杠分 ${transfer.points} 分")
    }else{
     val share=transfer.points/recipients.size
-    var remainder=transfer.points%recipients.size
+    val remainder=transfer.points%recipients.size
     recipients.forEach{receiver->
-     val amount=share+(if(remainder>0){remainder--;1}else 0)
-     if(amount>0){
-      scores[receiver]+=amount;roundDelta[receiver]+=amount
-      transfers.add(MTransfer(transfer.from,receiver,amount,"杠上炮转移"))
-      settlementLog.add("杠上炮：${seatName(transfer.from)} → ${seatName(receiver)}：$amount 分（杠分转移）")
+     if(share>0){
+      scores[receiver]+=share;roundDelta[receiver]+=share
+      transfers.add(MTransfer(transfer.from,receiver,share,"杠上炮转移"))
+      settlementLog.add("杠上炮：${seatName(transfer.from)} → ${seatName(receiver)}：$share 分（杠分转移）")
      }
+    }
+    if(remainder>0){
+     // The discarder covers indivisible remainder points under the competition rule.
+     scores[transfer.from]+=remainder;roundDelta[transfer.from]+=remainder
+     val receiver=recipients.first()
+     scores[source]-=remainder;roundDelta[source]-=remainder
+     scores[receiver]+=remainder;roundDelta[receiver]+=remainder
+     transfers.add(MTransfer(source,receiver,remainder,"杠上炮转移补差"))
+     settlementLog.add("杠上炮：${seatName(source)}补足 ${remainder} 分给${seatName(receiver)}")
     }
    }
   }
