@@ -17,9 +17,9 @@ android {
         applicationId = "com.classicblocks.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 111
-        versionName = "2.10"
-        // 2.10 corrects the traditional eight-bamboo M/W stalk arrangement.
+        versionCode = 112
+        versionName = "2.11"
+        // 2.11 improves grid snapping and legal landing previews in all block-puzzle modes.
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("shared") }
