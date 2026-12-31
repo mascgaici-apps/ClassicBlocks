@@ -170,6 +170,10 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    if(pair==null&&counts[idx]>=2){
     counts[idx]-=2;split(needed,tile);counts[idx]+=2
    }
+   // Four concealed identical tiles form one kong/meld, not a triplet plus an unusable fourth tile.
+   if(counts[idx]>=4){
+    counts[idx]-=4;groups.add(listOf(tile,tile,tile,tile));split(needed-1,pair);groups.removeAt(groups.lastIndex);counts[idx]+=4
+   }
    if(counts[idx]>=3){
     counts[idx]-=3;groups.add(listOf(tile,tile,tile));split(needed-1,pair);groups.removeAt(groups.lastIndex);counts[idx]+=3
    }
