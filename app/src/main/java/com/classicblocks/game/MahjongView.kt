@@ -487,16 +487,26 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    2->{
     // Traditional bamboo suit: 1 is the bird; 2-9 are countable, outlined bamboo stalks.
     if(t.value==1){
-     val bx=cx; val by=cy
-     p.color=Color.rgb(28,28,28)
-     c.drawOval(RectF(bx-w*.15f,by-h*.02f,bx+w*.13f,by+h*.13f),p)
-     c.drawCircle(bx-w*.025f,by-h*.075f,w*.075f,p)
-     p.strokeWidth=maxOf(1f*d,w*.025f)
-     c.drawLine(bx+w*.08f,by+h*.08f,bx+w*.23f,by+h*.23f,p)
-     c.drawLine(bx-w*.08f,by+h*.09f,bx-w*.23f,by+h*.24f,p)
-     c.drawLine(bx-w*.10f,by-h*.015f,bx-w*.27f,by-h*.12f,p)
-     c.drawLine(bx+w*.08f,by-h*.02f,bx+w*.25f,by-h*.15f,p)
-     p.color=Color.rgb(218,218,210);c.drawCircle(bx+w*.005f,by-h*.085f,w*.018f,p)
+     // One-bamboo bird: clear head, beak, body, wing, tail and legs in monochrome.
+     val bx=cx;val by=cy
+     p.style=Paint.Style.FILL;p.color=Color.rgb(28,28,28)
+     c.drawOval(RectF(bx-w*.17f,by-h*.02f,bx+w*.13f,by+h*.18f),p)
+     c.drawCircle(bx-w*.055f,by-h*.105f,w*.075f,p)
+     // Neck and pointed beak.
+     p.strokeWidth=maxOf(1.1f*d,w*.028f);p.strokeCap=Paint.Cap.ROUND
+     c.drawLine(bx-w*.08f,by-h*.045f,bx-w*.015f,by+h*.015f,p)
+     c.drawLine(bx-w*.005f,by-h*.105f,bx+w*.11f,by-h*.13f,p)
+     // Wing and two tail feathers.
+     p.style=Paint.Style.STROKE;p.strokeWidth=maxOf(1.1f*d,w*.026f)
+     c.drawOval(RectF(bx-w*.105f,by+h*.015f,bx+w*.07f,by+h*.13f),p)
+     c.drawLine(bx+w*.10f,by+h*.07f,bx+w*.27f,by-h*.015f,p)
+     c.drawLine(bx+w*.10f,by+h*.11f,bx+w*.28f,by+h*.10f,p)
+     // Feet and eye.
+     p.style=Paint.Style.STROKE
+     c.drawLine(bx-w*.02f,by+h*.16f,bx-w*.07f,by+h*.25f,p)
+     c.drawLine(bx+w*.045f,by+h*.16f,bx+w*.08f,by+h*.25f,p)
+     p.style=Paint.Style.FILL;p.color=Color.rgb(218,218,210)
+     c.drawCircle(bx-w*.075f,by-h*.12f,w*.018f,p)
     }else{
      drawTraditionalBamboo(c,r,t.value)
     }
@@ -549,7 +559,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    p.color=Color.rgb(218,218,210);p.strokeWidth=maxOf(.8f*d,w*.018f)
    c.drawLine(x-bw*.43f,y-bh*.22f,x+bw*.43f,y-bh*.22f,p)
    c.drawLine(x-bw*.43f,y+bh*.22f,x+bw*.43f,y+bh*.22f,p)
-   p.color=if(st.red)Color.rgb(225,155,145) else Color.rgb(135,184,145)
+   p.color=Color.rgb(218,218,210)
    p.strokeWidth=maxOf(.55f*d,w*.012f)
    c.drawLine(x-bw*.10f,y-bh*.34f,x-bw*.10f,y+bh*.34f,p)
    c.restore()
