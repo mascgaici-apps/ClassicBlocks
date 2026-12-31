@@ -141,7 +141,7 @@ class MahjongView(context:Context, private val onExit:()->Unit):View(context) {
    total.count{it==4}
   }
   var best=0
-  if(openCount==0&&hand.size==14&&counts.sumOf{it/2}==7&&counts.all{it==0||it==2||it==4}){
+  if(rule.sevenPairs&&openCount==0&&hand.size==14&&counts.sumOf{it/2}==7&&counts.all{it==0||it==2||it==4}){
    val clean=hand.all{it.suit<3}&&hand.map{it.suit}.distinct().size==1
    best=maxOf(best,if(clean)4 else 2)
   }
