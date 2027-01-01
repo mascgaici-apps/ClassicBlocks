@@ -153,7 +153,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
             val haste=if(e.hasteTime>0f)1.65f else 1f
             e.progress+=e.speed*dt*(if(e.slowTime>0f).55f else 1f)*haste
         };val poisonedDead=enemies.filter{it.hp<=0f};if(poisonedDead.isNotEmpty()){enemies.removeAll(poisonedDead.toSet());kills+=poisonedDead.size;poisonedDead.forEach{dead->gold+=if(dead.boss)120 else 15}};val escaped=enemies.filter{it.progress>=1f};if(escaped.isNotEmpty()){lives-=escaped.size;enemies.removeAll(escaped.toSet());if(lives<=0){lives=0;over=true}}
-        towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val branchRange=(if(t.branch==2)1.28f else 1f)*(if(t.finalBranch==2)1.16f else 1f);val branchDamage=(if(t.branch==1)1.45f else 1f)*(if(t.finalBranch==1)1.38f else 1f);val branchRate=(if(t.branch==1)1.18f else if(t.branch==2).78f else 1f)*(if(t.finalBranch==2)1.12f else 1f);val range=s.range*d*(1f+(t.level-1)*.12f)*branchRange;val target=enemies.filter{hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){val hit=s.damage*(1f+(t.level-1)*.72f)*branchDamage;target.hp-=hit;val family=chosen[t.kind]
+        towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val branchRange=(if(t.branch==2)1.28f else 1f)*(if(t.finalBranch==2)1.16f else 1f);val branchDamage=(if(t.branch==1)1.45f else 1f)*(if(t.finalBranch==1)1.38f else 1f);val branchRate=(if(t.branch==1)1.18f else if(t.branch==2).78f else 1f)*(if(t.finalBranch==2)1.12f else 1f);val range=s.range*d*(1f+(t.level-1)*.12f)*branchRange;val target=enemies.filter{it.hp>0f&&hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){val hit=s.damage*(1f+(t.level-1)*.72f)*branchDamage;target.hp-=hit;val family=chosen[t.kind]
                 val branch=t.branch
                 val final=t.finalBranch
                 when(family){
@@ -164,7 +164,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
                     1,2->{
                         val radius=when{family==1&&branch==1->dp(62f);family==1&&branch==2->dp(88f);family==2&&branch==1->dp(72f);family==2&&branch==2->dp(104f);else->dp(48f)}
                         val splash=when{family==1&&branch==1->.38f;family==1&&branch==2->.20f;family==2&&branch==1->.46f;family==2&&branch==2->.26f;family==1->.22f;else->.34f}
-                        enemies.filter{it!==target&&hypot(it.x-target.x,it.y-target.y)<radius}.forEach{
+                        enemies.filter{it!==target&&it.hp>0f&&hypot(it.x-target.x,it.y-target.y)<radius}.forEach{
                             it.hp-=hit*splash
                             if(branch==2)it.slowTime=maxOf(it.slowTime,.65f)
                             effects.add(Effect(it.x,it.y,if(family==1)Color.rgb(190,184,166) else Color.rgb(255,139,65),.22f,.22f))
@@ -173,7 +173,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
                     3->{
                         val chainCount=if(branch==1)3 else if(branch==2)2 else 1
                         val chainDamage=if(final==1).82f else if(final==2).58f else .68f
-                        enemies.filter{it!==target&&hypot(it.x-target.x,it.y-target.y)<dp(if(branch==2)118f else 92f)}
+                        enemies.filter{it!==target&&it.hp>0f&&hypot(it.x-target.x,it.y-target.y)<dp(if(branch==2)118f else 92f)}
                             .sortedBy{hypot(it.x-target.x,it.y-target.y)}.take(chainCount).forEach{
                                 it.hp-=hit*chainDamage
                                 effects.add(Effect(it.x,it.y,Color.rgb(91,224,239),.30f,.30f))
@@ -189,6 +189,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
                 effects.add(Effect(target.x,target.y,Color.rgb(255,226,151)))
                 if(family==0)effects.add(Effect(target.x,target.y,Color.rgb(91,220,111),.42f,.42f))
                 if(family==4)effects.add(Effect(target.x,target.y,Color.rgb(177,127,235),.42f,.42f));t.cooldown=s.rate*(1f-(t.level-1)*.07f).coerceAtLeast(.65f)/branchRate;if(target.hp<=0f){enemies.remove(target);kills++;gold+=if(target.boss)120 else 15;message="敌人被击退，获得资源"}}}}
+        val combatDead=enemies.filter{it.hp<=0f};if(combatDead.isNotEmpty()){enemies.removeAll(combatDead.toSet());kills+=combatDead.size;combatDead.forEach{dead->gold+=if(dead.boss)120 else 15}}
         shots.forEach{it.progress=(it.progress+dt*6.5f).coerceAtMost(1f)};shots.removeAll{it.progress>=1f};effects.forEach{it.life-=dt};effects.removeAll{it.life<=0f};if(running&&spawned>=7+wave*2&&enemies.isEmpty()){running=false;if(wave>=30)won=true else message="第 $wave 波完成，可以开始下一波"}
     }
     private fun startWave(){if(running||over||won||wave>=30)return;wave++;spawned=0;spawnTimer=.3f;running=true;message=if(wave%5==0)"Boss波来袭！" else "敌人正在沿路线进攻"}
