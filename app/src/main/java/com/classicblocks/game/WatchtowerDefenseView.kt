@@ -17,6 +17,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private data class Tower(val x:Float,val y:Float,val kind:Int,var level:Int=1,var branch:Int=0,var finalBranch:Int=0,var cooldown:Float=0f)
     private data class Enemy(var progress:Float,var hp:Float,val maxHp:Float,val speed:Float,val boss:Boolean,val lane:Int=0,val archetype:Int=0,var x:Float=0f,var y:Float=0f,var poisonTime:Float=0f,var poisonDps:Float=0f,var slowTime:Float=0f)
     private data class Shot(val fromX:Float,val fromY:Float,val toX:Float,val toY:Float,val color:Int,var progress:Float=0f)
+    private data class Effect(val x:Float,val y:Float,val color:Int,var life:Float=.28f,val maxLife:Float=.28f)
     private val d=resources.displayMetrics.density
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
     private val series=listOf(
@@ -30,6 +31,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private val towers=mutableListOf<Tower>()
     private val enemies=mutableListOf<Enemy>()
     private val shots=mutableListOf<Shot>()
+    private val effects=mutableListOf<Effect>()
     private var active=0; private var picked:Tower?=null; private var gameStarted=false
     private var gold=1200; private var wave=0; private var spawned=0; private var kills=0; private var lives=20
     private var running=false; private var paused=false; private var spawnTimer=0f; private var over=false; private var won=false
@@ -94,12 +96,14 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
                 else->c.drawCircle(e.x,e.y,radius,p)
             }
             if(e.boss){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.rgb(255,194,106);c.drawCircle(e.x,e.y,radius*1.25f,p);p.style=Paint.Style.FILL}
+            if(e.poisonTime>0f||e.slowTime>0f){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=if(e.poisonTime>0f)Color.rgb(91,220,111) else Color.rgb(177,127,235);c.drawCircle(e.x,e.y,radius*1.48f,p);p.style=Paint.Style.FILL}
             p.color=Color.DKGRAY;c.drawRoundRect(e.x-radius,e.y-radius-dp(5f),e.x+radius,e.y-radius-dp(1f),dp(2f),dp(2f),p)
             p.color=Color.rgb(91,190,106);c.drawRect(e.x-radius,e.y-radius-dp(5f),e.x-radius+radius*2f*(e.hp/e.maxHp).coerceIn(0f,1f),e.y-radius-dp(1f),p)
         }
         towers.forEach{t->val s=series[chosen[t.kind]];p.color=(s.color and 0x00ffffff) or (70 shl 24);c.drawCircle(t.x,t.y,cell*.43f,p);p.color=s.color;c.drawCircle(t.x,t.y,cell*.24f,p);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.09f,p)
             if(picked===t){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.48f,p);p.style=Paint.Style.FILL};txt(c,towerName(t),t.x,t.y+cell*.42f,dp(8f),Color.WHITE,true)}
         shots.forEach{shot->val x=shot.fromX+(shot.toX-shot.fromX)*shot.progress;val y=shot.fromY+(shot.toY-shot.fromY)*shot.progress;p.color=shot.color;p.strokeWidth=dp(2f);c.drawLine(shot.fromX,shot.fromY,x,y,p);p.style=Paint.Style.FILL;c.drawCircle(x,y,dp(4f),p)}
+        effects.forEach{fx->val fade=(fx.life/fx.maxLife).coerceIn(0f,1f);p.color=fx.color;p.alpha=(255*fade).toInt();p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);c.drawCircle(fx.x,fx.y,dp(5f)+(1f-fade)*dp(13f),p);p.style=Paint.Style.FILL;p.alpha=255}
         p.color=Color.rgb(24,34,32);c.drawRect(0f,bottom,w,h,p)
         val gap=dp(6f);val tw=(w-gap*5)/4
         chosen.forEachIndexed{i,si->val r=RectF(gap+i*(tw+gap),bottom+dp(7f),gap+i*(tw+gap)+tw,bottom+dp(47f));p.color=if(i==active)series[si].color else Color.rgb(50,60,55);c.drawRoundRect(r,dp(7f),dp(7f),p);txt(c,series[si].name,r.centerX(),r.centerY()+dp(5f),dp(13f),Color.WHITE,i==active)}
@@ -121,8 +125,8 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private fun tick(dt:Float){
         if(running){spawnTimer-=dt;val count=7+wave*2;if(spawned<count&&spawnTimer<=0f){val boss=wave%5==0&&spawned>=count-(if(wave==30)2 else 1);val hp=(65f+wave*23f)*(if(boss)7f else 1f);val archetype=if(boss)4 else (spawned+wave)%4;val typeHp=when(archetype){1->1.65f;2->.72f;3->1.22f;else->1f};val typeSpeed=when(archetype){0->1f;1->.72f;2->1.38f;3->.9f;else->.62f};val finalHp=hp*typeHp;enemies.add(Enemy(0f,finalHp,finalHp,(.035f+wave*.0012f)*(if(boss).62f else typeSpeed),boss,if(wave>=11)spawned%2 else 0,archetype));spawned++;spawnTimer=if(boss)1.4f else (1.05f-wave*.012f).coerceAtLeast(.35f)}}
         enemies.forEach{e->if(e.poisonTime>0f){e.hp-=e.poisonDps*dt;e.poisonTime=(e.poisonTime-dt).coerceAtLeast(0f)};if(e.slowTime>0f)e.slowTime=(e.slowTime-dt).coerceAtLeast(0f);e.progress+=e.speed*dt*(if(e.slowTime>0f).55f else 1f)};val poisonedDead=enemies.filter{it.hp<=0f};if(poisonedDead.isNotEmpty()){enemies.removeAll(poisonedDead.toSet());kills+=poisonedDead.size;poisonedDead.forEach{dead->gold+=if(dead.boss)120 else 15}};val escaped=enemies.filter{it.progress>=1f};if(escaped.isNotEmpty()){lives-=escaped.size;enemies.removeAll(escaped.toSet());if(lives<=0){lives=0;over=true}}
-        towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val branchRange=(if(t.branch==2)1.28f else 1f)*(if(t.finalBranch==2)1.16f else 1f);val branchDamage=(if(t.branch==1)1.45f else 1f)*(if(t.finalBranch==1)1.38f else 1f);val branchRate=(if(t.branch==1)1.18f else if(t.branch==2).78f else 1f)*(if(t.finalBranch==2)1.12f else 1f);val range=s.range*d*(1f+(t.level-1)*.12f)*branchRange;val target=enemies.filter{hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){val hit=s.damage*(1f+(t.level-1)*.72f)*branchDamage;target.hp-=hit;val family=chosen[t.kind];if(family==0){target.poisonTime=2.6f;target.poisonDps=hit*.34f};if(family==4)target.slowTime=1.8f;if(family==1||family==2){val splash=if(family==2).34f else .22f;enemies.filter{it!==target&&hypot(it.x-target.x,it.y-target.y)<dp(48f)}.forEach{it.hp-=hit*splash}};shots.add(Shot(t.x,t.y,target.x,target.y,s.color));t.cooldown=s.rate*(1f-(t.level-1)*.07f).coerceAtLeast(.65f)/branchRate;if(target.hp<=0f){enemies.remove(target);kills++;gold+=if(target.boss)120 else 15;message="敌人被击退，获得资源"}}}}
-        shots.forEach{it.progress=(it.progress+dt*6.5f).coerceAtMost(1f)};shots.removeAll{it.progress>=1f};if(running&&spawned>=7+wave*2&&enemies.isEmpty()){running=false;if(wave>=30)won=true else message="第 $wave 波完成，可以开始下一波"}
+        towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val branchRange=(if(t.branch==2)1.28f else 1f)*(if(t.finalBranch==2)1.16f else 1f);val branchDamage=(if(t.branch==1)1.45f else 1f)*(if(t.finalBranch==1)1.38f else 1f);val branchRate=(if(t.branch==1)1.18f else if(t.branch==2).78f else 1f)*(if(t.finalBranch==2)1.12f else 1f);val range=s.range*d*(1f+(t.level-1)*.12f)*branchRange;val target=enemies.filter{hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){val hit=s.damage*(1f+(t.level-1)*.72f)*branchDamage;target.hp-=hit;val family=chosen[t.kind];if(family==0){target.poisonTime=2.6f;target.poisonDps=hit*.34f};if(family==4)target.slowTime=1.8f;if(family==1||family==2){val splash=if(family==2).34f else .22f;enemies.filter{it!==target&&hypot(it.x-target.x,it.y-target.y)<dp(48f)}.forEach{it.hp-=hit*splash}};shots.add(Shot(t.x,t.y,target.x,target.y,s.color));effects.add(Effect(target.x,target.y,Color.rgb(255,226,151)));if(family==0)effects.add(Effect(target.x,target.y,Color.rgb(91,220,111),.42f,.42f));if(family==4)effects.add(Effect(target.x,target.y,Color.rgb(177,127,235),.42f,.42f));t.cooldown=s.rate*(1f-(t.level-1)*.07f).coerceAtLeast(.65f)/branchRate;if(target.hp<=0f){enemies.remove(target);kills++;gold+=if(target.boss)120 else 15;message="敌人被击退，获得资源"}}}}
+        shots.forEach{it.progress=(it.progress+dt*6.5f).coerceAtMost(1f)};shots.removeAll{it.progress>=1f};effects.forEach{it.life-=dt};effects.removeAll{it.life<=0f};if(running&&spawned>=7+wave*2&&enemies.isEmpty()){running=false;if(wave>=30)won=true else message="第 $wave 波完成，可以开始下一波"}
     }
     private fun startWave(){if(running||over||won||wave>=30)return;wave++;spawned=0;spawnTimer=.3f;running=true;message=if(wave%5==0)"Boss波来袭！" else "敌人正在沿路线进攻"}
     override fun onTouchEvent(e:MotionEvent):Boolean{if(e.action!=MotionEvent.ACTION_UP)return true;val x=e.x;val y=e.y
