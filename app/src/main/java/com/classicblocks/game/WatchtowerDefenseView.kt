@@ -14,7 +14,7 @@ import kotlin.math.min
 /** First playable, original-art prototype of the classic Watchtower Defense mode. */
 class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : View(context) {
     private data class Series(val name:String,val color:Int,val damage:Float,val range:Float,val rate:Float)
-    private data class Tower(val x:Float,val y:Float,val kind:Int,var level:Int=1,var cooldown:Float=0f)
+    private data class Tower(val x:Float,val y:Float,val kind:Int,var level:Int=1,var branch:Int=0,var cooldown:Float=0f)
     private data class Enemy(var progress:Float,var hp:Float,val maxHp:Float,val speed:Float,val boss:Boolean,var x:Float=0f,var y:Float=0f)
     private data class Shot(val x:Float,val y:Float,val color:Int,var life:Float=.18f)
     private val d=resources.displayMetrics.density
@@ -89,7 +89,11 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
         val a=RectF(dp(10f),bottom+dp(82f),w*.48f,bottom+dp(128f));val b=RectF(w*.52f,bottom+dp(82f),w-dp(10f),bottom+dp(128f))
         p.color=Color.rgb(123,86,42);c.drawRoundRect(a,dp(9f),dp(9f),p);c.drawRoundRect(b,dp(9f),dp(9f),p)
         txt(c,"开始下一波",a.centerX(),a.centerY()+dp(5f),dp(14f),Color.WHITE,true)
-        txt(c,if(picked!=null)"升级所选塔" else "选择一座塔",b.centerX(),b.centerY()+dp(5f),dp(14f),Color.WHITE,true)
+        if(picked?.level==3 && picked?.branch==0){
+            txt(c,"分支 A",b.left+b.width()*.25f,b.centerY()+dp(5f),dp(13f),Color.WHITE,true)
+            txt(c,"分支 B",b.left+b.width()*.75f,b.centerY()+dp(5f),dp(13f),Color.WHITE,true)
+            p.color=Color.rgb(244,225,184);p.style=Paint.Style.STROKE;p.strokeWidth=dp(1f);c.drawLine(b.centerX(),b.top+dp(5f),b.centerX(),b.bottom-dp(5f),p);p.style=Paint.Style.FILL
+        }else txt(c,if(picked!=null)"升级所选塔" else "选择一座塔",b.centerX(),b.centerY()+dp(5f),dp(14f),Color.WHITE,true)
         if(over||won){p.color=0xbb000000.toInt();c.drawRect(0f,0f,w,h,p);txt(c,if(won)"守塔成功" else "守护失败",w/2,h*.43f,dp(34f),Color.rgb(246,213,145),true);txt(c,"击退 $kills 个敌人 · 到达第 $wave 波",w/2,h*.50f,dp(15f),Color.WHITE);txt(c,"点击任意位置返回",w/2,h*.60f,dp(15f),Color.WHITE)}
     }
     private fun point(progress:Float):Pair<Float,Float>{var rem=progress.coerceIn(0f,1f)*pathLen;for(i in 0 until path.size-1){val a=path[i];val b=path[i+1];val len=hypot(b.first-a.first,b.second-a.second);if(rem<=len||i==path.size-2){val f=(rem/len.coerceAtLeast(1f)).coerceIn(0f,1f);return a.first+(b.first-a.first)*f to a.second+(b.second-a.second)*f};rem-=len};return path.last()}
@@ -107,7 +111,10 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
             series.indices.forEach{i->val r=RectF(gap+(i%2)*(cw+gap),sy+(i/2)*(ch+gap),gap+(i%2)*(cw+gap)+cw,sy+(i/2)*(ch+gap)+ch);if(r.contains(x,y)){if(i in chosen)chosen.remove(i)else if(chosen.size<4)chosen.add(i);invalidate();return true}}
             if(y>h*.82f&&chosen.size==4){last=System.currentTimeMillis();invalidate()};return true}
         val bottom=h-dp(138f);if(y in (bottom+dp(7f))..(bottom+dp(47f))){val gap=dp(6f);val tw=(w-gap*5)/4;val i=((x-gap)/(tw+gap)).toInt();if(i in 0..3){active=i;picked=null;message="当前塔系："+series[chosen[i]].name};invalidate();return true}
-        if(y>=bottom+dp(82f)){if(x<w*.5f)startWave()else picked?.let{t->val cost=80*t.level;if(t.level<4&&gold>=cost){gold-=cost;t.level++;message="升级至 Lv.${t.level}"}else message=if(t.level>=4)"已达到终极等级" else "资源不足"};invalidate();return true}
+        if(y>=bottom+dp(82f)){if(x<w*.5f)startWave()else picked?.let{t->
+            if(t.level==3 && t.branch==0){t.branch=if(x<w*.76f)1 else 2;message=if(t.branch==1)"已选择分支 A" else "已选择分支 B"}
+            else {val cost=80*t.level;if(t.level<4&&gold>=cost){gold-=cost;t.level++;message="升级至 Lv.${t.level}"}else message=if(t.level>=4)"已达到终极等级" else "资源不足"}
+        };invalidate();return true}
         if(map.contains(x,y)){val cell=min(map.width()/9f,map.height()/10f);val near=towers.minByOrNull{hypot(it.x-x,it.y-y)}
             if(near!=null&&hypot(near.x-x,near.y-y)<cell*.42f){picked=near;message=series[chosen[near.kind]].name+"之塔 · Lv.${near.level}"}
             else if(!onRoute(x,y)&&towers.none{hypot(it.x-x,it.y-y)<cell*.65f}){if(gold>=100){gold-=100;towers.add(Tower(x,y,active));picked=towers.last();message="建造完成："+series[chosen[active]].name+"之塔"}else message="资源不足，建造需要100"}
