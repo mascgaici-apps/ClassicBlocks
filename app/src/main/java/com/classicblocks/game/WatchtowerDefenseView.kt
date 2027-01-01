@@ -70,6 +70,10 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
         txt(c,message,w/2,dp(47f),dp(11f),Color.LTGRAY)
         p.color=Color.rgb(39,68,48);c.drawRoundRect(map,dp(10f),dp(10f),p)
         val cell=min(map.width()/9f,map.height()/10f)
+        p.color=0x334e7355;p.strokeWidth=dp(1f);p.style=Paint.Style.STROKE
+        for(col in 0..9){val gx=map.left+col*cell;c.drawLine(gx,map.top,gx,map.top+cell*10f,p)}
+        for(row in 0..10){val gy=map.top+row*cell;c.drawLine(map.left,gy,map.left+cell*9f,gy,p)}
+        p.style=Paint.Style.FILL
         path=listOf(map.left+cell*.5f to map.top+cell*.5f,map.left+cell*4.5f to map.top+cell*.5f,map.left+cell*4.5f to map.top+cell*3.5f,map.left+cell*7.5f to map.top+cell*3.5f,map.left+cell*7.5f to map.top+cell*6.5f,map.left+cell*2.5f to map.top+cell*6.5f,map.left+cell*2.5f to map.top+cell*9.5f,map.left+cell*8.5f to map.top+cell*9.5f)
         path2=listOf(map.left+cell*8.5f to map.top+cell*.5f,map.left+cell*5.5f to map.top+cell*.5f,map.left+cell*5.5f to map.top+cell*2.5f,map.left+cell*1.5f to map.top+cell*2.5f,map.left+cell*1.5f to map.top+cell*5.5f,map.left+cell*6.5f to map.top+cell*5.5f,map.left+cell*6.5f to map.top+cell*9.5f,map.left+cell*8.5f to map.top+cell*9.5f)
         fun drawRoute(points:List<Pair<Float,Float>>){val rp=Path();points.forEachIndexed{i,v->if(i==0)rp.moveTo(v.first,v.second)else rp.lineTo(v.first,v.second)};p.color=Color.rgb(113,91,64);p.strokeWidth=cell*.62f;p.strokeCap=Paint.Cap.ROUND;p.strokeJoin=Paint.Join.ROUND;p.style=Paint.Style.STROKE;c.drawPath(rp,p);p.color=Color.rgb(172,145,103);p.strokeWidth=dp(2f);c.drawPath(rp,p);p.style=Paint.Style.FILL}
@@ -116,10 +120,13 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
             if(t.level==3 && t.branch==0){t.branch=if(x<w*.76f)1 else 2;message=if(t.branch==1)"已选择分支 A" else "已选择分支 B"}
             else {val cost=80*t.level;if(t.level<4&&gold>=cost){gold-=cost;t.level++;message="升级至 Lv.${t.level}"}else message=if(t.level>=4)"已达到终极等级" else "资源不足"}
         };invalidate();return true}
-        if(map.contains(x,y)){val cell=min(map.width()/9f,map.height()/10f);val near=towers.minByOrNull{hypot(it.x-x,it.y-y)}
-            if(near!=null&&hypot(near.x-x,near.y-y)<cell*.42f){picked=near;message=series[chosen[near.kind]].name+"之塔 · Lv.${near.level}"}
-            else if(!onRoute(x,y)&&towers.none{hypot(it.x-x,it.y-y)<cell*.65f}){if(gold>=100){gold-=100;towers.add(Tower(x,y,active));picked=towers.last();message="建造完成："+series[chosen[active]].name+"之塔"}else message="资源不足，建造需要100"}
-            else message=if(onRoute(x,y))"不能在怪物道路上建塔" else "这里已经有防御塔";invalidate();return true}
+        if(map.contains(x,y)){val cell=min(map.width()/9f,map.height()/10f)
+            val gx=((x-map.left)/cell).toInt().coerceIn(0,8);val gy=((y-map.top)/cell).toInt().coerceIn(0,9)
+            val tx=map.left+(gx+.5f)*cell;val ty=map.top+(gy+.5f)*cell
+            val near=towers.minByOrNull{hypot(it.x-tx,it.y-ty)}
+            if(near!=null&&hypot(near.x-tx,near.y-ty)<cell*.42f){picked=near;message=series[chosen[near.kind]].name+"之塔 · Lv.${near.level}"}
+            else if(!onRoute(tx,ty)&&towers.none{hypot(it.x-tx,it.y-ty)<cell*.65f}){if(gold>=100){gold-=100;towers.add(Tower(tx,ty,active));picked=towers.last();message="建造完成："+series[chosen[active]].name+"之塔"}else message="资源不足，建造需要100"}
+            else message=if(onRoute(tx,ty))"不能在怪物道路上建塔" else "这里已经有防御塔";invalidate();return true}
         invalidate();return true
     }
 }
