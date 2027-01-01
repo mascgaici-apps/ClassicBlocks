@@ -128,7 +128,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
             val gx=((x-map.left)/cell).toInt().coerceIn(0,8);val gy=((y-map.top)/cell).toInt().coerceIn(0,9)
             val tx=map.left+(gx+.5f)*cell;val ty=map.top+(gy+.5f)*cell
             val near=towers.minByOrNull{hypot(it.x-tx,it.y-ty)}
-            if(near!=null&&hypot(near.x-tx,near.y-ty)<cell*.42f){picked=near;message=series[chosen[near.kind]].name+"之塔 · Lv.${near.level}"}
+            if(near!=null&&hypot(near.x-tx,near.y-ty)<cell*.42f){picked=near;message=towerName(near)+" · 进阶 "+near.level+"/7}
             else if(!onRoute(tx,ty)&&towers.none{hypot(it.x-tx,it.y-ty)<cell*.65f}){if(gold>=100){gold-=100;towers.add(Tower(tx,ty,active));picked=towers.last();message="建造完成："+series[chosen[active]].name+"之塔"}else message="资源不足，建造需要100"}
             else message=if(onRoute(tx,ty))"不能在怪物道路上建塔" else "这里已经有防御塔";invalidate();return true}
         invalidate();return true
