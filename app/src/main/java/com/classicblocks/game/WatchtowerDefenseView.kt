@@ -13,18 +13,18 @@ import kotlin.math.min
 
 /** First playable, original-art prototype of the classic Watchtower Defense mode. */
 class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : View(context) {
-    private data class Series(val name:String,val color:Int,val damage:Float,val range:Float,val rate:Float)
-    private data class Tower(val x:Float,val y:Float,val kind:Int,var level:Int=1,var branch:Int=0,var cooldown:Float=0f)
+    private data class Series(val name:String,val color:Int,val damage:Float,val range:Float,val rate:Float,val tier2:List<String>,val tier3A:List<String>,val tier3B:List<String>)
+    private data class Tower(val x:Float,val y:Float,val kind:Int,var level:Int=1,var branch:Int=0,var finalBranch:Int=0,var cooldown:Float=0f)
     private data class Enemy(var progress:Float,var hp:Float,val maxHp:Float,val speed:Float,val boss:Boolean,val lane:Int=0,var x:Float=0f,var y:Float=0f)
     private data class Shot(val x:Float,val y:Float,val color:Int,var life:Float=.18f)
     private val d=resources.displayMetrics.density
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
     private val series=listOf(
-        Series("众林",Color.rgb(65,177,91),18f,142f,.78f),
-        Series("山岭",Color.rgb(166,160,145),30f,112f,1.18f),
-        Series("火焰",Color.rgb(242,105,45),25f,158f,.92f),
-        Series("炼金",Color.rgb(65,190,207),14f,180f,.55f),
-        Series("暗影",Color.rgb(155,105,196),11f,150f,.72f)
+        Series("众林",Color.rgb(65,177,91),18f,142f,.78f,listOf("翠绿之塔","精魂之塔"),listOf("毒雾之塔","感染之塔"),listOf("地灵之塔","蔓藤之塔")),
+        Series("山岭",Color.rgb(166,160,145),30f,112f,1.18f,listOf("碎石之塔","落岩之塔"),listOf("滚石之塔","地震之塔"),listOf("地心之塔","石像之塔")),
+        Series("火焰",Color.rgb(242,105,45),25f,158f,.92f,listOf("熔岩之塔","炽焰之塔"),listOf("火雨之塔","燃爆之塔"),listOf("黑焰之塔","巫火之塔")),
+        Series("炼金",Color.rgb(65,190,207),14f,180f,.55f,listOf("火炮之塔","弩车之塔"),listOf("轰鸣之塔","激光之塔"),listOf("净焰之塔","电弧之塔")),
+        Series("暗影",Color.rgb(155,105,196),11f,150f,.72f,listOf("衰弱之塔","能量之塔"),listOf("瓦解之塔","迷雾之塔"),listOf("精神之塔","心灵之塔"))
     )
     private val chosen=mutableListOf<Int>()
     private val towers=mutableListOf<Tower>()
@@ -37,6 +37,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private var w=0f; private var h=0f; private var map=RectF(); private var path=listOf<Pair<Float,Float>>(); private var path2=listOf<Pair<Float,Float>>(); private var pathLen=1f; private var pathLen2=1f
     private var last=System.currentTimeMillis()
     private fun dp(v:Float)=v*d
+    private fun towerName(t:Tower):String{val z=series[t.kind];return when{t.level<4->z.name+"之塔";t.level<7->z.tier2[(t.branch-1).coerceIn(0,1)];t.finalBranch==0->z.tier2[(t.branch-1).coerceIn(0,1)];t.branch==1->z.tier3A[(t.finalBranch-1).coerceIn(0,1)];else->z.tier3B[(t.finalBranch-1).coerceIn(0,1)]}}
     private fun txt(c:Canvas,s:String,x:Float,y:Float,size:Float,col:Int,bold:Boolean=false,align:Paint.Align=Paint.Align.CENTER){
         p.color=col;p.textSize=size;p.textAlign=align;p.typeface=android.graphics.Typeface.create("sans-serif",if(bold)1 else 0);p.style=Paint.Style.FILL;c.drawText(s,x,y,p)
     }
@@ -85,7 +86,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
         enemies.forEach{e->val pt=point(e.progress,e.lane);e.x=pt.first;e.y=pt.second;p.color=if(e.boss)Color.rgb(180,54,46) else Color.rgb(207,174,107);c.drawCircle(e.x,e.y,cell*if(e.boss).28f else .18f,p)
             p.color=Color.DKGRAY;c.drawRect(e.x-cell*.22f,e.y-cell*.36f,e.x+cell*.22f,e.y-cell*.29f,p);p.color=Color.GREEN;c.drawRect(e.x-cell*.22f,e.y-cell*.34f,e.x-cell*.22f+cell*.44f*(e.hp/e.maxHp).coerceIn(0f,1f),e.y-cell*.29f,p)}
         towers.forEach{t->val s=series[chosen[t.kind]];p.color=(s.color and 0x00ffffff) or (70 shl 24);c.drawCircle(t.x,t.y,cell*.43f,p);p.color=s.color;c.drawCircle(t.x,t.y,cell*.24f,p);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.09f,p)
-            if(picked===t){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.48f,p);p.style=Paint.Style.FILL};txt(c,"Lv.${t.level}",t.x,t.y+cell*.42f,dp(9f),Color.WHITE,true)}
+            if(picked===t){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.48f,p);p.style=Paint.Style.FILL};txt(c,towerName(t),t.x,t.y+cell*.42f,dp(8f),Color.WHITE,true)}
         shots.forEach{p.color=it.color;c.drawCircle(it.x,it.y,dp(4f),p)}
         p.color=Color.rgb(24,34,32);c.drawRect(0f,bottom,w,h,p)
         val gap=dp(6f);val tw=(w-gap*5)/4
@@ -106,7 +107,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private fun tick(dt:Float){
         if(running){spawnTimer-=dt;val count=7+wave*2;if(spawned<count&&spawnTimer<=0f){val boss=wave%5==0&&spawned>=count-(if(wave==30)2 else 1);val hp=(65f+wave*23f)*(if(boss)7f else 1f);enemies.add(Enemy(0f,hp,hp,(.035f+wave*.0012f)*(if(boss).62f else 1f),boss,if(wave>=11)spawned%2 else 0));spawned++;spawnTimer=if(boss)1.4f else (1.05f-wave*.012f).coerceAtLeast(.35f)}}
         enemies.forEach{it.progress+=it.speed*dt};val escaped=enemies.filter{it.progress>=1f};if(escaped.isNotEmpty()){lives-=escaped.size;enemies.removeAll(escaped.toSet());if(lives<=0){lives=0;over=true}}
-        towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val branchRange=if(t.branch==2)1.28f else 1f;val branchDamage=if(t.branch==1)1.45f else 1f;val branchRate=if(t.branch==1)1.18f else if(t.branch==2).78f else 1f;val range=s.range*d*(1f+(t.level-1)*.12f)*branchRange;val target=enemies.filter{hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){target.hp-=s.damage*(1f+(t.level-1)*.72f)*branchDamage;shots.add(Shot(target.x,target.y,s.color));t.cooldown=s.rate*(1f-(t.level-1)*.07f).coerceAtLeast(.65f)/branchRate;if(target.hp<=0f){enemies.remove(target);kills++;gold+=if(target.boss)120 else 15;message="敌人被击退，获得资源"}}}}
+        towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val branchRange=(if(t.branch==2)1.28f else 1f)*(if(t.finalBranch==2)1.16f else 1f);val branchDamage=(if(t.branch==1)1.45f else 1f)*(if(t.finalBranch==1)1.38f else 1f);val branchRate=(if(t.branch==1)1.18f else if(t.branch==2).78f else 1f)*(if(t.finalBranch==2)1.12f else 1f);val range=s.range*d*(1f+(t.level-1)*.12f)*branchRange;val target=enemies.filter{hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){target.hp-=s.damage*(1f+(t.level-1)*.72f)*branchDamage;shots.add(Shot(target.x,target.y,s.color));t.cooldown=s.rate*(1f-(t.level-1)*.07f).coerceAtLeast(.65f)/branchRate;if(target.hp<=0f){enemies.remove(target);kills++;gold+=if(target.boss)120 else 15;message="敌人被击退，获得资源"}}}}
         shots.forEach{it.life-=dt};shots.removeAll{it.life<=0f};if(running&&spawned>=7+wave*2&&enemies.isEmpty()){running=false;if(wave>=30)won=true else message="第 $wave 波完成，可以开始下一波"}
     }
     private fun startWave(){if(running||over||won||wave>=30)return;wave++;spawned=0;spawnTimer=.3f;running=true;message=if(wave%5==0)"Boss波来袭！" else "敌人正在沿路线进攻"}
