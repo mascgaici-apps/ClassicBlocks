@@ -117,8 +117,17 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
             p.color=when{e.boss->Color.rgb(245,181,72);e.archetype==3->Color.rgb(184,119,226);e.archetype==1->Color.rgb(105,190,211);else->Color.rgb(91,190,106)}
             c.drawRoundRect(e.x-barHalf,barTop,e.x-barHalf+barHalf*2f*(e.hp/e.maxHp).coerceIn(0f,1f),barBottom,dp(2f),dp(2f),p)
         }
-        towers.forEach{t->val s=series[chosen[t.kind]];p.color=(s.color and 0x00ffffff) or (70 shl 24);c.drawCircle(t.x,t.y,cell*.43f,p);p.color=s.color;c.drawCircle(t.x,t.y,cell*.24f,p);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.09f,p)
-            if(picked===t){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.48f,p);p.style=Paint.Style.FILL};txt(c,towerName(t),t.x,t.y+cell*.42f,dp(8f),Color.WHITE,true)}
+        towers.forEach{t->val s=series[chosen[t.kind]]
+            if(picked===t){
+                val range=s.range*d*(1f+(t.level-1)*.12f)*(if(t.branch==2)1.28f else 1f)*(if(t.finalBranch==2)1.16f else 1f)
+                c.save();c.clipRect(map)
+                p.color=(s.color and 0x00ffffff) or (24 shl 24);p.style=Paint.Style.FILL;c.drawCircle(t.x,t.y,range,p)
+                p.color=(s.color and 0x00ffffff) or (190 shl 24);p.style=Paint.Style.STROKE;p.strokeWidth=dp(1.5f);c.drawCircle(t.x,t.y,range,p);p.style=Paint.Style.FILL
+                c.restore()
+            }
+            p.color=(s.color and 0x00ffffff) or (70 shl 24);c.drawCircle(t.x,t.y,cell*.43f,p);p.color=s.color;c.drawCircle(t.x,t.y,cell*.24f,p);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.09f,p)
+            if(picked===t){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.48f,p);p.style=Paint.Style.FILL}
+            txt(c,towerName(t),t.x,t.y+cell*.42f,dp(8f),Color.WHITE,true)}
         shots.forEach{shot->val x=shot.fromX+(shot.toX-shot.fromX)*shot.progress;val y=shot.fromY+(shot.toY-shot.fromY)*shot.progress;p.color=shot.color;p.strokeWidth=dp(2f);c.drawLine(shot.fromX,shot.fromY,x,y,p);p.style=Paint.Style.FILL;c.drawCircle(x,y,dp(4f),p)}
         effects.forEach{fx->val fade=(fx.life/fx.maxLife).coerceIn(0f,1f);p.color=fx.color;p.alpha=(255*fade).toInt();p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);c.drawCircle(fx.x,fx.y,dp(5f)+(1f-fade)*dp(13f),p);p.style=Paint.Style.FILL;p.alpha=255}
         p.color=Color.rgb(24,34,32);c.drawRect(0f,bottom,w,h,p)
