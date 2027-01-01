@@ -95,9 +95,9 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
         val pauseBox=RectF(w*.76f,bottom+dp(52f),w-dp(8f),bottom+dp(77f));p.color=Color.rgb(62,76,69);c.drawRoundRect(pauseBox,dp(6f),dp(6f),p);txt(c,if(paused)"继续" else "暂停",pauseBox.centerX(),pauseBox.centerY()+dp(4f),dp(11f),Color.WHITE,true)\n        val a=RectF(dp(10f),bottom+dp(82f),w*.48f,bottom+dp(128f));val b=RectF(w*.52f,bottom+dp(82f),w-dp(10f),bottom+dp(128f))
         p.color=Color.rgb(123,86,42);c.drawRoundRect(a,dp(9f),dp(9f),p);c.drawRoundRect(b,dp(9f),dp(9f),p)
         txt(c,"开始下一波",a.centerX(),a.centerY()+dp(5f),dp(14f),Color.WHITE,true)
-        if(picked?.level==3 && picked?.branch==0){
-            txt(c,"分支 A",b.left+b.width()*.25f,b.centerY()+dp(5f),dp(13f),Color.WHITE,true)
-            txt(c,"分支 B",b.left+b.width()*.75f,b.centerY()+dp(5f),dp(13f),Color.WHITE,true)
+        if((picked?.level==4 && picked?.branch==0)||(picked?.level==7 && picked?.finalBranch==0)){
+            txt(c,if(picked?.level==4)"二级分支 A" else "终极选择 A",b.left+b.width()*.25f,b.centerY()+dp(5f),dp(11f),Color.WHITE,true)
+            txt(c,if(picked?.level==4)"二级分支 B" else "终极选择 B",b.left+b.width()*.75f,b.centerY()+dp(5f),dp(11f),Color.WHITE,true)
             p.color=Color.rgb(244,225,184);p.style=Paint.Style.STROKE;p.strokeWidth=dp(1f);c.drawLine(b.centerX(),b.top+dp(5f),b.centerX(),b.bottom-dp(5f),p);p.style=Paint.Style.FILL
         }else txt(c,if(picked!=null)"升级所选塔" else "选择一座塔",b.centerX(),b.centerY()+dp(5f),dp(14f),Color.WHITE,true)
         if(paused&&!over&&!won){p.color=0x99000000.toInt();c.drawRect(0f,0f,w,h,p);txt(c,"游戏暂停",w/2,h*.48f,dp(28f),Color.WHITE,true);txt(c,"点击下方“继续”恢复",w/2,h*.55f,dp(14f),Color.LTGRAY)}\n        if(over||won){p.color=0xbb000000.toInt();c.drawRect(0f,0f,w,h,p);txt(c,if(won)"守塔成功" else "守护失败",w/2,h*.43f,dp(34f),Color.rgb(246,213,145),true);txt(c,"击退 $kills 个敌人 · 到达第 $wave 波",w/2,h*.50f,dp(15f),Color.WHITE);txt(c,"点击任意位置返回",w/2,h*.60f,dp(15f),Color.WHITE)}
@@ -118,8 +118,9 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
             if(y>h*.82f&&chosen.size==4){last=System.currentTimeMillis();invalidate()};return true}
         val bottom=h-dp(138f);if(y in (bottom+dp(52f))..(bottom+dp(77f)) && x>w*.75f){paused=!paused;last=System.currentTimeMillis();message=if(paused)"游戏已暂停" else "继续守塔";invalidate();return true};if(y in (bottom+dp(7f))..(bottom+dp(47f))){val gap=dp(6f);val tw=(w-gap*5)/4;val i=((x-gap)/(tw+gap)).toInt();if(i in 0..3){active=i;picked=null;message="当前塔系："+series[chosen[i]].name};invalidate();return true}
         if(y>=bottom+dp(82f)){if(x<w*.5f)startWave()else picked?.let{t->
-            if(t.level==3 && t.branch==0){t.branch=if(x<w*.76f)1 else 2;message=if(t.branch==1)"已选择分支 A" else "已选择分支 B"}
-            else {val cost=80*t.level;if(t.level<4&&gold>=cost){gold-=cost;t.level++;message="升级至 Lv.${t.level}"}else message=if(t.level>=4)"已达到终极等级" else "资源不足"}
+            if(t.level==4 && t.branch==0){t.branch=if(x<w*.76f)1 else 2;message="已选择二级塔："+towerName(t)}
+            else if(t.level==7 && t.finalBranch==0){t.finalBranch=if(x<w*.76f)1 else 2;message="终极进阶："+towerName(t)}
+            else {val cost=80*t.level;if(t.level<7&&gold>=cost){gold-=cost;t.level++;message="升级进度："+t.level+"/7"}else message=if(t.level>=7)"已达到终极等级" else "资源不足"}
         };invalidate();return true}
         if(map.contains(x,y)){val cell=min(map.width()/9f,map.height()/10f)
             val gx=((x-map.left)/cell).toInt().coerceIn(0,8);val gy=((y-map.top)/cell).toInt().coerceIn(0,9)
