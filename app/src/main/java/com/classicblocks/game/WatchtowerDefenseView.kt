@@ -37,7 +37,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private var w=0f; private var h=0f; private var map=RectF(); private var path=listOf<Pair<Float,Float>>(); private var path2=listOf<Pair<Float,Float>>(); private var pathLen=1f; private var pathLen2=1f
     private var last=System.currentTimeMillis()
     private fun dp(v:Float)=v*d
-    private fun towerName(t:Tower):String{val z=series[t.kind];return when{t.level<4->z.name+"之塔";t.level<7->z.tier2[(t.branch-1).coerceIn(0,1)];t.finalBranch==0->z.tier2[(t.branch-1).coerceIn(0,1)];t.branch==1->z.tier3A[(t.finalBranch-1).coerceIn(0,1)];else->z.tier3B[(t.finalBranch-1).coerceIn(0,1)]}}
+    private fun towerName(t:Tower):String{val z=series[chosen[t.kind]];return when{t.level<4->z.name+"之塔";t.level<7->z.tier2[(t.branch-1).coerceIn(0,1)];t.finalBranch==0->z.tier2[(t.branch-1).coerceIn(0,1)];t.branch==1->z.tier3A[(t.finalBranch-1).coerceIn(0,1)];else->z.tier3B[(t.finalBranch-1).coerceIn(0,1)]}}
     private fun txt(c:Canvas,s:String,x:Float,y:Float,size:Float,col:Int,bold:Boolean=false,align:Paint.Align=Paint.Align.CENTER){
         p.color=col;p.textSize=size;p.textAlign=align;p.typeface=android.graphics.Typeface.create("sans-serif",if(bold)1 else 0);p.style=Paint.Style.FILL;c.drawText(s,x,y,p)
     }
