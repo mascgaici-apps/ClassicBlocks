@@ -15,7 +15,7 @@ import kotlin.math.min
 class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : View(context) {
     private data class Series(val name:String,val color:Int,val damage:Float,val range:Float,val rate:Float,val tier2:List<String>,val tier3A:List<String>,val tier3B:List<String>)
     private data class Tower(val x:Float,val y:Float,val kind:Int,var level:Int=1,var branch:Int=0,var finalBranch:Int=0,var cooldown:Float=0f)
-    private data class Enemy(var progress:Float,var hp:Float,val maxHp:Float,val speed:Float,val boss:Boolean,val lane:Int=0,val archetype:Int=0,var x:Float=0f,var y:Float=0f,var poisonTime:Float=0f,var poisonDps:Float=0f,var slowTime:Float=0f)
+    private data class Enemy(var progress:Float,var hp:Float,val maxHp:Float,val speed:Float,val boss:Boolean,val lane:Int=0,val archetype:Int=0,var x:Float=0f,var y:Float=0f,var poisonTime:Float=0f,var poisonDps:Float=0f,var slowTime:Float=0f,var abilityTimer:Float=0f,var hasteTime:Float=0f)
     private data class Shot(val fromX:Float,val fromY:Float,val toX:Float,val toY:Float,val color:Int,var progress:Float=0f)
     private data class Effect(val x:Float,val y:Float,val color:Int,var life:Float=.28f,val maxLife:Float=.28f)
     private val d=resources.displayMetrics.density
@@ -96,7 +96,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
                 else->c.drawCircle(e.x,e.y,radius,p)
             }
             if(e.boss){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.rgb(255,194,106);c.drawCircle(e.x,e.y,radius*1.25f,p);p.style=Paint.Style.FILL}
-            if(e.poisonTime>0f||e.slowTime>0f){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=if(e.poisonTime>0f)Color.rgb(91,220,111) else Color.rgb(177,127,235);c.drawCircle(e.x,e.y,radius*1.48f,p);p.style=Paint.Style.FILL}
+            if(e.poisonTime>0f||e.slowTime>0f||e.hasteTime>0f){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=when{e.poisonTime>0f->Color.rgb(91,220,111);e.slowTime>0f->Color.rgb(177,127,235);else->Color.rgb(255,173,70)};c.drawCircle(e.x,e.y,radius*1.48f,p);p.style=Paint.Style.FILL}
             p.color=Color.DKGRAY;c.drawRoundRect(e.x-radius,e.y-radius-dp(5f),e.x+radius,e.y-radius-dp(1f),dp(2f),dp(2f),p)
             p.color=Color.rgb(91,190,106);c.drawRect(e.x-radius,e.y-radius-dp(5f),e.x-radius+radius*2f*(e.hp/e.maxHp).coerceIn(0f,1f),e.y-radius-dp(1f),p)
         }
@@ -124,7 +124,23 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private fun onRoute(x:Float,y:Float):Boolean{for(i in 0 until path.size-1){val a=path[i];val b=path[i+1];val dx=b.first-a.first;val dy=b.second-a.second;val t=(((x-a.first)*dx+(y-a.second)*dy)/(dx*dx+dy*dy).coerceAtLeast(1f)).coerceIn(0f,1f);if(hypot(x-a.first-t*dx,y-a.second-t*dy)<min(map.width()/9f,map.height()/10f)*.38f)return true};if(wave>=11){for(i in 0 until path2.size-1){val a=path2[i];val b=path2[i+1];val dx=b.first-a.first;val dy=b.second-a.second;val t=(((x-a.first)*dx+(y-a.second)*dy)/(dx*dx+dy*dy).coerceAtLeast(1f)).coerceIn(0f,1f);if(hypot(x-a.first-t*dx,y-a.second-t*dy)<min(map.width()/9f,map.height()/10f)*.38f)return true}};return false}
     private fun tick(dt:Float){
         if(running){spawnTimer-=dt;val count=7+wave*2;if(spawned<count&&spawnTimer<=0f){val boss=wave%5==0&&spawned>=count-(if(wave==30)2 else 1);val hp=(65f+wave*23f)*(if(boss)7f else 1f);val archetype=if(boss)4 else (spawned+wave)%4;val typeHp=when(archetype){1->1.65f;2->.72f;3->1.22f;else->1f};val typeSpeed=when(archetype){0->1f;1->.72f;2->1.38f;3->.9f;else->.62f};val finalHp=hp*typeHp;enemies.add(Enemy(0f,finalHp,finalHp,(.035f+wave*.0012f)*(if(boss).62f else typeSpeed),boss,if(wave>=11)spawned%2 else 0,archetype));spawned++;spawnTimer=if(boss)1.4f else (1.05f-wave*.012f).coerceAtLeast(.35f)}}
-        enemies.forEach{e->if(e.poisonTime>0f){e.hp-=e.poisonDps*dt;e.poisonTime=(e.poisonTime-dt).coerceAtLeast(0f)};if(e.slowTime>0f)e.slowTime=(e.slowTime-dt).coerceAtLeast(0f);e.progress+=e.speed*dt*(if(e.slowTime>0f).55f else 1f)};val poisonedDead=enemies.filter{it.hp<=0f};if(poisonedDead.isNotEmpty()){enemies.removeAll(poisonedDead.toSet());kills+=poisonedDead.size;poisonedDead.forEach{dead->gold+=if(dead.boss)120 else 15}};val escaped=enemies.filter{it.progress>=1f};if(escaped.isNotEmpty()){lives-=escaped.size;enemies.removeAll(escaped.toSet());if(lives<=0){lives=0;over=true}}
+        enemies.forEach{e->
+            if(e.poisonTime>0f){e.hp-=e.poisonDps*dt;e.poisonTime=(e.poisonTime-dt).coerceAtLeast(0f)}
+            if(e.slowTime>0f)e.slowTime=(e.slowTime-dt).coerceAtLeast(0f)
+            if(e.hasteTime>0f)e.hasteTime=(e.hasteTime-dt).coerceAtLeast(0f)
+            e.abilityTimer-=dt
+            if(e.boss&&e.abilityTimer<=0f){
+                enemies.filter{it!==e&&!it.boss}.forEach{it.hasteTime=maxOf(it.hasteTime,1.8f)}
+                effects.add(Effect(e.x,e.y,Color.rgb(255,173,70),.65f,.65f))
+                e.abilityTimer=5.5f
+            }else if(e.archetype==2&&e.abilityTimer<=0f){
+                e.hasteTime=1.05f
+                e.abilityTimer=4.2f
+            }
+            if(e.archetype==3&&e.hp>0f&&e.hp<e.maxHp)e.hp=(e.hp+e.maxHp*.018f*dt).coerceAtMost(e.maxHp)
+            val haste=if(e.hasteTime>0f)1.65f else 1f
+            e.progress+=e.speed*dt*(if(e.slowTime>0f).55f else 1f)*haste
+        };val poisonedDead=enemies.filter{it.hp<=0f};if(poisonedDead.isNotEmpty()){enemies.removeAll(poisonedDead.toSet());kills+=poisonedDead.size;poisonedDead.forEach{dead->gold+=if(dead.boss)120 else 15}};val escaped=enemies.filter{it.progress>=1f};if(escaped.isNotEmpty()){lives-=escaped.size;enemies.removeAll(escaped.toSet());if(lives<=0){lives=0;over=true}}
         towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val branchRange=(if(t.branch==2)1.28f else 1f)*(if(t.finalBranch==2)1.16f else 1f);val branchDamage=(if(t.branch==1)1.45f else 1f)*(if(t.finalBranch==1)1.38f else 1f);val branchRate=(if(t.branch==1)1.18f else if(t.branch==2).78f else 1f)*(if(t.finalBranch==2)1.12f else 1f);val range=s.range*d*(1f+(t.level-1)*.12f)*branchRange;val target=enemies.filter{hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){val hit=s.damage*(1f+(t.level-1)*.72f)*branchDamage;target.hp-=hit;val family=chosen[t.kind]
                 val branch=t.branch
                 val final=t.finalBranch
