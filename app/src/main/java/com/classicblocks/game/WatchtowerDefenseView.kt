@@ -95,10 +95,22 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
                 3->{c.drawRect(e.x-radius,e.y-radius,e.x+radius,e.y+radius,p);p.color=Color.rgb(205,178,220);c.drawCircle(e.x,e.y,radius*.35f,p)}
                 else->c.drawCircle(e.x,e.y,radius,p)
             }
+            if(e.archetype==2&&!e.boss){
+                val trail=Path().apply{moveTo(e.x-radius*.65f,e.y);lineTo(e.x-radius*1.9f,e.y-radius*.42f);lineTo(e.x-radius*1.55f,e.y);lineTo(e.x-radius*1.9f,e.y+radius*.42f);close()}
+                p.color=Color.rgb(235,151,77);c.drawPath(trail,p)
+            }
             if(e.boss){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.rgb(255,194,106);c.drawCircle(e.x,e.y,radius*1.25f,p);p.style=Paint.Style.FILL}
+            if(e.archetype==3&&!e.boss){
+                p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.rgb(205,153,244);c.drawCircle(e.x,e.y,radius*1.32f,p);p.style=Paint.Style.FILL
+                txt(c,"+",e.x,e.y+radius*.34f,dp(12f),Color.WHITE,true)
+            }
             if(e.poisonTime>0f||e.slowTime>0f||e.hasteTime>0f){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=when{e.poisonTime>0f->Color.rgb(91,220,111);e.slowTime>0f->Color.rgb(177,127,235);else->Color.rgb(255,173,70)};c.drawCircle(e.x,e.y,radius*1.48f,p);p.style=Paint.Style.FILL}
-            p.color=Color.DKGRAY;c.drawRoundRect(e.x-radius,e.y-radius-dp(5f),e.x+radius,e.y-radius-dp(1f),dp(2f),dp(2f),p)
-            p.color=Color.rgb(91,190,106);c.drawRect(e.x-radius,e.y-radius-dp(5f),e.x-radius+radius*2f*(e.hp/e.maxHp).coerceIn(0f,1f),e.y-radius-dp(1f),p)
+            val barHalf=radius*(if(e.boss)2.05f else 1f)
+            val barTop=e.y-radius-dp(if(e.boss)10f else 5f)
+            val barBottom=barTop+dp(if(e.boss)4f else 3f)
+            p.color=Color.rgb(34,29,29);c.drawRoundRect(e.x-barHalf,barTop,e.x+barHalf,barBottom,dp(2f),dp(2f),p)
+            p.color=when{e.boss->Color.rgb(245,181,72);e.archetype==3->Color.rgb(184,119,226);e.archetype==1->Color.rgb(105,190,211);else->Color.rgb(91,190,106)}
+            c.drawRoundRect(e.x-barHalf,barTop,e.x-barHalf+barHalf*2f*(e.hp/e.maxHp).coerceIn(0f,1f),barBottom,dp(2f),dp(2f),p)
         }
         towers.forEach{t->val s=series[chosen[t.kind]];p.color=(s.color and 0x00ffffff) or (70 shl 24);c.drawCircle(t.x,t.y,cell*.43f,p);p.color=s.color;c.drawCircle(t.x,t.y,cell*.24f,p);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.09f,p)
             if(picked===t){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.48f,p);p.style=Paint.Style.FILL};txt(c,towerName(t),t.x,t.y+cell*.42f,dp(8f),Color.WHITE,true)}
