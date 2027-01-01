@@ -18,6 +18,7 @@ class MainActivity:Activity(){
   "platformer"->{currentGame="platformer";setContentView(PlatformAdventureView(this){showSelect()})}
   "doudizhu"->{currentGame="doudizhu";setContentView(DouDiZhuView(this){showSelect()})}
   "mahjong"->{currentGame="mahjong";setContentView(MahjongView(this){showSelect()})}
+  "watchtower"->{currentGame="watchtower";setContentView(WatchtowerDefenseView(this){showSelect()})}
  }})}
  override fun onBackPressed(){if(currentGame!=null)showSelect()else super.onBackPressed()}
  override fun onPause(){contentRoot()?.let{when(it){is TetrisView->it.pauseForLifecycle();is SnakeView->it.pauseForLifecycle()}};super.onPause()}
