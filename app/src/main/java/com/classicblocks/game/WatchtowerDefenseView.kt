@@ -127,6 +127,11 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
             }
             p.color=(s.color and 0x00ffffff) or (70 shl 24);c.drawCircle(t.x,t.y,cell*.43f,p);p.color=s.color;c.drawCircle(t.x,t.y,cell*.24f,p);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.09f,p)
             if(picked===t){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.48f,p);p.style=Paint.Style.FILL}
+            val badgeW=cell*.62f;val badgeH=dp(12f)
+            val badge=RectF(t.x-badgeW*.5f,t.y-cell*.58f,t.x+badgeW*.5f,t.y-cell*.58f+badgeH)
+            p.color=when{t.level>=7->Color.rgb(119,78,155);t.level>=4->Color.rgb(150,111,45);else->Color.rgb(35,45,42)}
+            c.drawRoundRect(badge,dp(4f),dp(4f),p)
+            txt(c,"Lv"+t.level,t.x,badge.bottom-dp(3f),dp(8f),Color.WHITE,true)
             txt(c,towerName(t),t.x,t.y+cell*.42f,dp(8f),Color.WHITE,true)}
         shots.forEach{shot->val x=shot.fromX+(shot.toX-shot.fromX)*shot.progress;val y=shot.fromY+(shot.toY-shot.fromY)*shot.progress;p.color=shot.color;p.strokeWidth=dp(2f);c.drawLine(shot.fromX,shot.fromY,x,y,p);p.style=Paint.Style.FILL;c.drawCircle(x,y,dp(4f),p)}
         effects.forEach{fx->val fade=(fx.life/fx.maxLife).coerceIn(0f,1f);p.color=fx.color;p.alpha=(255*fade).toInt();p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);c.drawCircle(fx.x,fx.y,dp(5f)+(1f-fade)*dp(13f),p);p.style=Paint.Style.FILL;p.alpha=255}
