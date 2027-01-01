@@ -70,7 +70,12 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
         txt(c,"守望者之塔",dp(12f),dp(23f),dp(18f),Color.rgb(235,218,172),true,Paint.Align.LEFT)
         txt(c,"第 ${wave.coerceAtLeast(1)} / 30 波",w/2,dp(23f),dp(16f),Color.WHITE,true)
         txt(c,"资源 $gold  守护值 $lives",w-dp(12f),dp(23f),dp(13f),Color.rgb(245,211,135),false,Paint.Align.RIGHT)
-        txt(c,message,w/2,dp(47f),dp(11f),Color.LTGRAY)
+        txt(c,message,w/2,dp(45f),dp(10f),Color.LTGRAY)
+        val waveCount=if(wave>0)7+wave*2 else 0
+        val progressRatio=if(waveCount>0)(spawned.toFloat()/waveCount).coerceIn(0f,1f) else 0f
+        val bar=RectF(dp(12f),dp(52f),w-dp(12f),dp(57f))
+        p.color=Color.rgb(48,57,51);c.drawRoundRect(bar,dp(3f),dp(3f),p)
+        if(progressRatio>0f){p.color=if(wave>0&&wave%5==0)Color.rgb(235,166,69) else Color.rgb(112,190,121);c.drawRoundRect(RectF(bar.left,bar.top,bar.left+bar.width()*progressRatio,bar.bottom),dp(3f),dp(3f),p)}
         p.color=Color.rgb(39,68,48);c.drawRoundRect(map,dp(10f),dp(10f),p)
         val cell=min(map.width()/9f,map.height()/10f)
         p.color=0x334e7355;p.strokeWidth=dp(1f);p.style=Paint.Style.STROKE
