@@ -32,7 +32,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private val shots=mutableListOf<Shot>()
     private var active=0; private var picked:Tower?=null
     private var gold=1200; private var wave=0; private var spawned=0; private var kills=0; private var lives=20
-    private var running=false; private var spawnTimer=0f; private var over=false; private var won=false
+    private var running=false; private var paused=false; private var spawnTimer=0f; private var over=false; private var won=false
     private var message="选择四种不同塔系"
     private var w=0f; private var h=0f; private var map=RectF(); private var path=listOf<Pair<Float,Float>>(); private var path2=listOf<Pair<Float,Float>>(); private var pathLen=1f; private var pathLen2=1f
     private var last=System.currentTimeMillis()
@@ -44,7 +44,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
         super.onDraw(c);w=width.toFloat();h=height.toFloat();c.drawColor(Color.rgb(16,27,26))
         if(chosen.size<4) drawPicker(c) else {
             drawGame(c)
-            if(!over&&!won){val now=System.currentTimeMillis();val dt=((now-last).coerceIn(0,60)/1000f);last=now;tick(dt);postInvalidateDelayed(33)}
+            if(!over&&!won&&!paused){val now=System.currentTimeMillis();val dt=((now-last).coerceIn(0,60)/1000f);last=now;tick(dt);postInvalidateDelayed(33)}
         }
     }
     private fun drawPicker(c:Canvas){
@@ -86,8 +86,8 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
         p.color=Color.rgb(24,34,32);c.drawRect(0f,bottom,w,h,p)
         val gap=dp(6f);val tw=(w-gap*5)/4
         chosen.forEachIndexed{i,si->val r=RectF(gap+i*(tw+gap),bottom+dp(7f),gap+i*(tw+gap)+tw,bottom+dp(47f));p.color=if(i==active)series[si].color else Color.rgb(50,60,55);c.drawRoundRect(r,dp(7f),dp(7f),p);txt(c,series[si].name,r.centerX(),r.centerY()+dp(5f),dp(13f),Color.WHITE,i==active)}
-        txt(c,"点空地建塔 · 点已有塔升级",w/2,bottom+dp(70f),dp(11f),Color.LTGRAY)
-        val a=RectF(dp(10f),bottom+dp(82f),w*.48f,bottom+dp(128f));val b=RectF(w*.52f,bottom+dp(82f),w-dp(10f),bottom+dp(128f))
+        txt(c,"点空地建塔 · 点已有塔升级",w*.39f,bottom+dp(70f),dp(11f),Color.LTGRAY)
+        val pauseBox=RectF(w*.76f,bottom+dp(52f),w-dp(8f),bottom+dp(77f));p.color=Color.rgb(62,76,69);c.drawRoundRect(pauseBox,dp(6f),dp(6f),p);txt(c,if(paused)"继续" else "暂停",pauseBox.centerX(),pauseBox.centerY()+dp(4f),dp(11f),Color.WHITE,true)\n        val a=RectF(dp(10f),bottom+dp(82f),w*.48f,bottom+dp(128f));val b=RectF(w*.52f,bottom+dp(82f),w-dp(10f),bottom+dp(128f))
         p.color=Color.rgb(123,86,42);c.drawRoundRect(a,dp(9f),dp(9f),p);c.drawRoundRect(b,dp(9f),dp(9f),p)
         txt(c,"开始下一波",a.centerX(),a.centerY()+dp(5f),dp(14f),Color.WHITE,true)
         if(picked?.level==3 && picked?.branch==0){
@@ -95,14 +95,14 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
             txt(c,"分支 B",b.left+b.width()*.75f,b.centerY()+dp(5f),dp(13f),Color.WHITE,true)
             p.color=Color.rgb(244,225,184);p.style=Paint.Style.STROKE;p.strokeWidth=dp(1f);c.drawLine(b.centerX(),b.top+dp(5f),b.centerX(),b.bottom-dp(5f),p);p.style=Paint.Style.FILL
         }else txt(c,if(picked!=null)"升级所选塔" else "选择一座塔",b.centerX(),b.centerY()+dp(5f),dp(14f),Color.WHITE,true)
-        if(over||won){p.color=0xbb000000.toInt();c.drawRect(0f,0f,w,h,p);txt(c,if(won)"守塔成功" else "守护失败",w/2,h*.43f,dp(34f),Color.rgb(246,213,145),true);txt(c,"击退 $kills 个敌人 · 到达第 $wave 波",w/2,h*.50f,dp(15f),Color.WHITE);txt(c,"点击任意位置返回",w/2,h*.60f,dp(15f),Color.WHITE)}
+        if(paused&&!over&&!won){p.color=0x99000000.toInt();c.drawRect(0f,0f,w,h,p);txt(c,"游戏暂停",w/2,h*.48f,dp(28f),Color.WHITE,true);txt(c,"点击下方“继续”恢复",w/2,h*.55f,dp(14f),Color.LTGRAY)}\n        if(over||won){p.color=0xbb000000.toInt();c.drawRect(0f,0f,w,h,p);txt(c,if(won)"守塔成功" else "守护失败",w/2,h*.43f,dp(34f),Color.rgb(246,213,145),true);txt(c,"击退 $kills 个敌人 · 到达第 $wave 波",w/2,h*.50f,dp(15f),Color.WHITE);txt(c,"点击任意位置返回",w/2,h*.60f,dp(15f),Color.WHITE)}
     }
-    private fun point(progress:Float,lane:Int=0):Pair<Float,Float>{val points=if(lane==1)path2 else path;val plen=if(lane==1)pathLen2 else pathLen;var rem=progress.coerceIn(0f,1f)*plen;for(i in 0 until points.size-1){val a=points[i];val b=points[i+1];val len=hypot(b.first-a.first,b.second-a.second);if(rem<=len||i==path.size-2){val f=(rem/len.coerceAtLeast(1f)).coerceIn(0f,1f);return a.first+(b.first-a.first)*f to a.second+(b.second-a.second)*f};rem-=len};return points.last()}
+    private fun point(progress:Float,lane:Int=0):Pair<Float,Float>{val points=if(lane==1)path2 else path;val plen=if(lane==1)pathLen2 else pathLen;var rem=progress.coerceIn(0f,1f)*plen;for(i in 0 until points.size-1){val a=points[i];val b=points[i+1];val len=hypot(b.first-a.first,b.second-a.second);if(rem<=len||i==points.size-2){val f=(rem/len.coerceAtLeast(1f)).coerceIn(0f,1f);return a.first+(b.first-a.first)*f to a.second+(b.second-a.second)*f};rem-=len};return points.last()}
     private fun onRoute(x:Float,y:Float):Boolean{for(i in 0 until path.size-1){val a=path[i];val b=path[i+1];val dx=b.first-a.first;val dy=b.second-a.second;val t=(((x-a.first)*dx+(y-a.second)*dy)/(dx*dx+dy*dy).coerceAtLeast(1f)).coerceIn(0f,1f);if(hypot(x-a.first-t*dx,y-a.second-t*dy)<min(map.width()/9f,map.height()/10f)*.38f)return true};if(wave>=11){for(i in 0 until path2.size-1){val a=path2[i];val b=path2[i+1];val dx=b.first-a.first;val dy=b.second-a.second;val t=(((x-a.first)*dx+(y-a.second)*dy)/(dx*dx+dy*dy).coerceAtLeast(1f)).coerceIn(0f,1f);if(hypot(x-a.first-t*dx,y-a.second-t*dy)<min(map.width()/9f,map.height()/10f)*.38f)return true}};return false}
     private fun tick(dt:Float){
         if(running){spawnTimer-=dt;val count=7+wave*2;if(spawned<count&&spawnTimer<=0f){val boss=wave%5==0&&spawned>=count-(if(wave==30)2 else 1);val hp=(65f+wave*23f)*(if(boss)7f else 1f);enemies.add(Enemy(0f,hp,hp,(.035f+wave*.0012f)*(if(boss).62f else 1f),boss,if(wave>=11)spawned%2 else 0));spawned++;spawnTimer=if(boss)1.4f else (1.05f-wave*.012f).coerceAtLeast(.35f)}}
         enemies.forEach{it.progress+=it.speed*dt};val escaped=enemies.filter{it.progress>=1f};if(escaped.isNotEmpty()){lives-=escaped.size;enemies.removeAll(escaped.toSet());if(lives<=0){lives=0;over=true}}
-        towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val range=s.range*d*(1f+(t.level-1)*.12f);val target=enemies.filter{hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){target.hp-=s.damage*(1f+(t.level-1)*.72f);shots.add(Shot(target.x,target.y,s.color));t.cooldown=s.rate*(1f-(t.level-1)*.07f).coerceAtLeast(.65f);if(target.hp<=0f){enemies.remove(target);kills++;gold+=if(target.boss)120 else 15;message="敌人被击退，获得资源"}}}}
+        towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val branchRange=if(t.branch==2)1.28f else 1f;val branchDamage=if(t.branch==1)1.45f else 1f;val branchRate=if(t.branch==1)1.18f else if(t.branch==2).78f else 1f;val range=s.range*d*(1f+(t.level-1)*.12f)*branchRange;val target=enemies.filter{hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){target.hp-=s.damage*(1f+(t.level-1)*.72f)*branchDamage;shots.add(Shot(target.x,target.y,s.color));t.cooldown=s.rate*(1f-(t.level-1)*.07f).coerceAtLeast(.65f)/branchRate;if(target.hp<=0f){enemies.remove(target);kills++;gold+=if(target.boss)120 else 15;message="敌人被击退，获得资源"}}}}
         shots.forEach{it.life-=dt};shots.removeAll{it.life<=0f};if(running&&spawned>=7+wave*2&&enemies.isEmpty()){running=false;if(wave>=30)won=true else message="第 $wave 波完成，可以开始下一波"}
     }
     private fun startWave(){if(running||over||won||wave>=30)return;wave++;spawned=0;spawnTimer=.3f;running=true;message=if(wave%5==0)"Boss波来袭！" else "敌人正在沿路线进攻"}
@@ -111,7 +111,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
         if(chosen.size<4){val gap=dp(12f);val cw=(w-gap*3)/2;val ch=min(dp(112f),h*.17f);val sy=h*.31f
             series.indices.forEach{i->val r=RectF(gap+(i%2)*(cw+gap),sy+(i/2)*(ch+gap),gap+(i%2)*(cw+gap)+cw,sy+(i/2)*(ch+gap)+ch);if(r.contains(x,y)){if(i in chosen)chosen.remove(i)else if(chosen.size<4)chosen.add(i);invalidate();return true}}
             if(y>h*.82f&&chosen.size==4){last=System.currentTimeMillis();invalidate()};return true}
-        val bottom=h-dp(138f);if(y in (bottom+dp(7f))..(bottom+dp(47f))){val gap=dp(6f);val tw=(w-gap*5)/4;val i=((x-gap)/(tw+gap)).toInt();if(i in 0..3){active=i;picked=null;message="当前塔系："+series[chosen[i]].name};invalidate();return true}
+        val bottom=h-dp(138f);if(y in (bottom+dp(52f))..(bottom+dp(77f)) && x>w*.75f){paused=!paused;last=System.currentTimeMillis();message=if(paused)"游戏已暂停" else "继续守塔";invalidate();return true};if(y in (bottom+dp(7f))..(bottom+dp(47f))){val gap=dp(6f);val tw=(w-gap*5)/4;val i=((x-gap)/(tw+gap)).toInt();if(i in 0..3){active=i;picked=null;message="当前塔系："+series[chosen[i]].name};invalidate();return true}
         if(y>=bottom+dp(82f)){if(x<w*.5f)startWave()else picked?.let{t->
             if(t.level==3 && t.branch==0){t.branch=if(x<w*.76f)1 else 2;message=if(t.branch==1)"已选择分支 A" else "已选择分支 B"}
             else {val cost=80*t.level;if(t.level<4&&gold>=cost){gold-=cost;t.level++;message="升级至 Lv.${t.level}"}else message=if(t.level>=4)"已达到终极等级" else "资源不足"}
