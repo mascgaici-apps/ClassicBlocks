@@ -1,0 +1,117 @@
+package com.classicblocks.game
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.hypot
+import kotlin.math.min
+
+/** First playable, original-art prototype of the classic Watchtower Defense mode. */
+class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : View(context) {
+    private data class Series(val name:String,val color:Int,val damage:Float,val range:Float,val rate:Float)
+    private data class Tower(val x:Float,val y:Float,val kind:Int,var level:Int=1,var cooldown:Float=0f)
+    private data class Enemy(var progress:Float,var hp:Float,val maxHp:Float,val speed:Float,val boss:Boolean,var x:Float=0f,var y:Float=0f)
+    private data class Shot(val x:Float,val y:Float,val color:Int,var life:Float=.18f)
+    private val d=resources.displayMetrics.density
+    private val p=Paint(Paint.ANTI_ALIAS_FLAG)
+    private val series=listOf(
+        Series("众林",Color.rgb(65,177,91),18f,142f,.78f),
+        Series("山岭",Color.rgb(166,160,145),30f,112f,1.18f),
+        Series("火焰",Color.rgb(242,105,45),25f,158f,.92f),
+        Series("炼金",Color.rgb(65,190,207),14f,180f,.55f),
+        Series("暗影",Color.rgb(155,105,196),11f,150f,.72f)
+    )
+    private val chosen=mutableListOf<Int>()
+    private val towers=mutableListOf<Tower>()
+    private val enemies=mutableListOf<Enemy>()
+    private val shots=mutableListOf<Shot>()
+    private var active=0; private var picked:Tower?=null
+    private var gold=1200; private var wave=0; private var spawned=0; private var kills=0; private var lives=20
+    private var running=false; private var spawnTimer=0f; private var over=false; private var won=false
+    private var message="选择四种不同塔系"
+    private var w=0f; private var h=0f; private var map=RectF(); private var path=listOf<Pair<Float,Float>>(); private var pathLen=1f
+    private var last=System.currentTimeMillis()
+    private fun dp(v:Float)=v*d
+    private fun txt(c:Canvas,s:String,x:Float,y:Float,size:Float,col:Int,bold:Boolean=false,align:Paint.Align=Paint.Align.CENTER){
+        p.color=col;p.textSize=size;p.textAlign=align;p.typeface=android.graphics.Typeface.create("sans-serif",if(bold)1 else 0);p.style=Paint.Style.FILL;c.drawText(s,x,y,p)
+    }
+    override fun onDraw(c:Canvas){
+        super.onDraw(c);w=width.toFloat();h=height.toFloat();c.drawColor(Color.rgb(16,27,26))
+        if(chosen.size<4) drawPicker(c) else {
+            drawGame(c)
+            if(!over&&!won){val now=System.currentTimeMillis();val dt=((now-last).coerceIn(0,60)/1000f);last=now;tick(dt);postInvalidateDelayed(33)}
+        }
+    }
+    private fun drawPicker(c:Canvas){
+        txt(c,"守望者之塔",w/2,h*.12f,dp(30f),Color.rgb(238,220,170),true)
+        txt(c,"单人经典模式 · 选择四种不同塔系",w/2,h*.19f,dp(14f),Color.LTGRAY)
+        txt(c,"四系共享初始建造资源：1200",w/2,h*.25f,dp(16f),Color.rgb(245,205,110),true)
+        val gap=dp(12f);val cw=(w-gap*3)/2;val ch=min(dp(112f),h*.17f);val sy=h*.31f
+        series.forEachIndexed{i,s->val x=gap+(i%2)*(cw+gap);val y=sy+(i/2)*(ch+gap);val r=RectF(x,y,x+cw,y+ch);val yes=i in chosen
+            p.color=if(yes)(s.color and 0x00ffffff) or (70 shl 24) else Color.rgb(34,47,44);c.drawRoundRect(r,dp(12f),dp(12f),p)
+            p.style=Paint.Style.STROKE;p.strokeWidth=dp(if(yes)3f else 1f);p.color=s.color;c.drawRoundRect(r,dp(12f),dp(12f),p);p.style=Paint.Style.FILL
+            p.color=s.color;c.drawCircle(r.centerX(),r.top+ch*.32f,dp(15f),p)
+            txt(c,s.name+"之塔",r.centerX(),r.top+ch*.68f,dp(17f),Color.WHITE,true);txt(c,if(yes)"已选择" else "点击选择",r.centerX(),r.bottom-dp(12f),dp(11f),Color.LTGRAY)
+        }
+        val b=RectF(w*.18f,h*.84f,w*.82f,h*.92f);p.color=if(chosen.size==4)Color.rgb(150,105,45) else Color.DKGRAY;c.drawRoundRect(b,dp(12f),dp(12f),p)
+        txt(c,if(chosen.size==4)"开始守塔" else "还需选择 ${4-chosen.size} 种",w/2,b.centerY()+dp(6f),dp(19f),Color.WHITE,true)
+        txt(c,"亡魂系列暂不列入：历史资料记载曾因故障下架",w/2,h*.975f,dp(10f),Color.GRAY)
+    }
+    private fun drawGame(c:Canvas){
+        val bottom=h-dp(138f);map=RectF(dp(8f),dp(60f),w-dp(8f),bottom-dp(8f))
+        txt(c,"守望者之塔",dp(12f),dp(23f),dp(18f),Color.rgb(235,218,172),true,Paint.Align.LEFT)
+        txt(c,"第 ${wave.coerceAtLeast(1)} / 30 波",w/2,dp(23f),dp(16f),Color.WHITE,true)
+        txt(c,"资源 $gold  守护值 $lives",w-dp(12f),dp(23f),dp(13f),Color.rgb(245,211,135),false,Paint.Align.RIGHT)
+        txt(c,message,w/2,dp(47f),dp(11f),Color.LTGRAY)
+        p.color=Color.rgb(39,68,48);c.drawRoundRect(map,dp(10f),dp(10f),p)
+        val cell=min(map.width()/9f,map.height()/10f)
+        path=listOf(map.left+cell*.5f to map.top+cell*.5f,map.left+cell*4.5f to map.top+cell*.5f,map.left+cell*4.5f to map.top+cell*3.5f,map.left+cell*7.5f to map.top+cell*3.5f,map.left+cell*7.5f to map.top+cell*6.5f,map.left+cell*2.5f to map.top+cell*6.5f,map.left+cell*2.5f to map.top+cell*9.5f,map.left+cell*8.5f to map.top+cell*9.5f)
+        val route=Path();path.forEachIndexed{i,v->if(i==0)route.moveTo(v.first,v.second)else route.lineTo(v.first,v.second)}
+        p.color=Color.rgb(113,91,64);p.strokeWidth=cell*.62f;p.strokeCap=Paint.Cap.ROUND;p.strokeJoin=Paint.Join.ROUND;p.style=Paint.Style.STROKE;c.drawPath(route,p)
+        p.color=Color.rgb(172,145,103);p.strokeWidth=dp(2f);c.drawPath(route,p);p.style=Paint.Style.FILL
+        pathLen=0f;for(i in 0 until path.size-1)pathLen+=hypot(path[i+1].first-path[i].first,path[i+1].second-path[i].second)
+        p.color=Color.rgb(224,197,120);c.drawCircle(path.first().first,path.first().second,cell*.22f,p)
+        p.color=Color.rgb(190,70,62);c.drawCircle(path.last().first,path.last().second,cell*.28f,p)
+        enemies.forEach{e->val pt=point(e.progress);e.x=pt.first;e.y=pt.second;p.color=if(e.boss)Color.rgb(180,54,46) else Color.rgb(207,174,107);c.drawCircle(e.x,e.y,cell*if(e.boss).28f else .18f,p)
+            p.color=Color.DKGRAY;c.drawRect(e.x-cell*.22f,e.y-cell*.36f,e.x+cell*.22f,e.y-cell*.29f,p);p.color=Color.GREEN;c.drawRect(e.x-cell*.22f,e.y-cell*.34f,e.x-cell*.22f+cell*.44f*(e.hp/e.maxHp).coerceIn(0f,1f),e.y-cell*.29f,p)}
+        towers.forEach{t->val s=series[chosen[t.kind]];p.color=(s.color and 0x00ffffff) or (70 shl 24);c.drawCircle(t.x,t.y,cell*.43f,p);p.color=s.color;c.drawCircle(t.x,t.y,cell*.24f,p);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.09f,p)
+            if(picked===t){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.48f,p);p.style=Paint.Style.FILL};txt(c,"Lv.${t.level}",t.x,t.y+cell*.42f,dp(9f),Color.WHITE,true)}
+        shots.forEach{p.color=it.color;c.drawCircle(it.x,it.y,dp(4f),p)}
+        p.color=Color.rgb(24,34,32);c.drawRect(0f,bottom,w,h,p)
+        val gap=dp(6f);val tw=(w-gap*5)/4
+        chosen.forEachIndexed{i,si->val r=RectF(gap+i*(tw+gap),bottom+dp(7f),gap+i*(tw+gap)+tw,bottom+dp(47f));p.color=if(i==active)series[si].color else Color.rgb(50,60,55);c.drawRoundRect(r,dp(7f),dp(7f),p);txt(c,series[si].name,r.centerX(),r.centerY()+dp(5f),dp(13f),Color.WHITE,i==active)}
+        txt(c,"点空地建塔 · 点已有塔升级",w/2,bottom+dp(70f),dp(11f),Color.LTGRAY)
+        val a=RectF(dp(10f),bottom+dp(82f),w*.48f,bottom+dp(128f));val b=RectF(w*.52f,bottom+dp(82f),w-dp(10f),bottom+dp(128f))
+        p.color=Color.rgb(123,86,42);c.drawRoundRect(a,dp(9f),dp(9f),p);c.drawRoundRect(b,dp(9f),dp(9f),p)
+        txt(c,"开始下一波",a.centerX(),a.centerY()+dp(5f),dp(14f),Color.WHITE,true)
+        txt(c,if(picked!=null)"升级所选塔" else "选择一座塔",b.centerX(),b.centerY()+dp(5f),dp(14f),Color.WHITE,true)
+        if(over||won){p.color=0xbb000000.toInt();c.drawRect(0f,0f,w,h,p);txt(c,if(won)"守塔成功" else "守护失败",w/2,h*.43f,dp(34f),Color.rgb(246,213,145),true);txt(c,"击退 $kills 个敌人 · 到达第 $wave 波",w/2,h*.50f,dp(15f),Color.WHITE);txt(c,"点击任意位置返回",w/2,h*.60f,dp(15f),Color.WHITE)}
+    }
+    private fun point(progress:Float):Pair<Float,Float>{var rem=progress.coerceIn(0f,1f)*pathLen;for(i in 0 until path.size-1){val a=path[i];val b=path[i+1];val len=hypot(b.first-a.first,b.second-a.second);if(rem<=len||i==path.size-2){val f=(rem/len.coerceAtLeast(1f)).coerceIn(0f,1f);return a.first+(b.first-a.first)*f to a.second+(b.second-a.second)*f};rem-=len};return path.last()}
+    private fun onRoute(x:Float,y:Float):Boolean{for(i in 0 until path.size-1){val a=path[i];val b=path[i+1];val dx=b.first-a.first;val dy=b.second-a.second;val t=(((x-a.first)*dx+(y-a.second)*dy)/(dx*dx+dy*dy).coerceAtLeast(1f)).coerceIn(0f,1f);if(hypot(x-a.first-t*dx,y-a.second-t*dy)<min(map.width()/9f,map.height()/10f)*.38f)return true};return false}
+    private fun tick(dt:Float){
+        if(running){spawnTimer-=dt;val count=7+wave*2;if(spawned<count&&spawnTimer<=0f){val boss=wave%5==0&&spawned==count-1;val hp=(65f+wave*23f)*(if(boss)7f else 1f);enemies.add(Enemy(0f,hp,hp,(.035f+wave*.0012f)*(if(boss).62f else 1f),boss));spawned++;spawnTimer=if(boss)1.4f else (1.05f-wave*.012f).coerceAtLeast(.35f)}}
+        enemies.forEach{it.progress+=it.speed*dt};val escaped=enemies.filter{it.progress>=1f};if(escaped.isNotEmpty()){lives-=escaped.size;enemies.removeAll(escaped.toSet());if(lives<=0){lives=0;over=true}}
+        towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val range=s.range*d*(1f+(t.level-1)*.12f);val target=enemies.filter{hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){target.hp-=s.damage*(1f+(t.level-1)*.72f);shots.add(Shot(target.x,target.y,s.color));t.cooldown=s.rate*(1f-(t.level-1)*.07f).coerceAtLeast(.65f);if(target.hp<=0f){enemies.remove(target);kills++;gold+=if(target.boss)120 else 15;message="敌人被击退，获得资源"}}}}
+        shots.forEach{it.life-=dt};shots.removeAll{it.life<=0f};if(running&&spawned>=7+wave*2&&enemies.isEmpty()){running=false;if(wave>=30)won=true else message="第 $wave 波完成，可以开始下一波"}
+    }
+    private fun startWave(){if(running||over||won||wave>=30)return;wave++;spawned=0;spawnTimer=.3f;running=true;message=if(wave%5==0)"Boss波来袭！" else "敌人正在沿路线进攻"}
+    override fun onTouchEvent(e:MotionEvent):Boolean{if(e.action!=MotionEvent.ACTION_UP)return true;val x=e.x;val y=e.y
+        if(over||won){onExit();return true}
+        if(chosen.size<4){val gap=dp(12f);val cw=(w-gap*3)/2;val ch=min(dp(112f),h*.17f);val sy=h*.31f
+            series.indices.forEach{i->val r=RectF(gap+(i%2)*(cw+gap),sy+(i/2)*(ch+gap),gap+(i%2)*(cw+gap)+cw,sy+(i/2)*(ch+gap)+ch);if(r.contains(x,y)){if(i in chosen)chosen.remove(i)else if(chosen.size<4)chosen.add(i);invalidate();return true}}
+            if(y>h*.82f&&chosen.size==4){last=System.currentTimeMillis();invalidate()};return true}
+        val bottom=h-dp(138f);if(y in (bottom+dp(7f))..(bottom+dp(47f))){val gap=dp(6f);val tw=(w-gap*5)/4;val i=((x-gap)/(tw+gap)).toInt();if(i in 0..3){active=i;picked=null;message="当前塔系："+series[chosen[i]].name};invalidate();return true}
+        if(y>=bottom+dp(82f)){if(x<w*.5f)startWave()else picked?.let{t->val cost=80*t.level;if(t.level<4&&gold>=cost){gold-=cost;t.level++;message="升级至 Lv.${t.level}"}else message=if(t.level>=4)"已达到终极等级" else "资源不足"};invalidate();return true}
+        if(map.contains(x,y)){val cell=min(map.width()/9f,map.height()/10f);val near=towers.minByOrNull{hypot(it.x-x,it.y-y)}
+            if(near!=null&&hypot(near.x-x,near.y-y)<cell*.42f){picked=near;message=series[chosen[near.kind]].name+"之塔 · Lv.${near.level}"}
+            else if(!onRoute(x,y)&&towers.none{hypot(it.x-x,it.y-y)<cell*.65f}){if(gold>=100){gold-=100;towers.add(Tower(x,y,active));picked=towers.last();message="建造完成："+series[chosen[active]].name+"之塔"}else message="资源不足，建造需要100"}
+            else message=if(onRoute(x,y))"不能在怪物道路上建塔" else "这里已经有防御塔";invalidate();return true}
+        invalidate();return true
+    }
+}
