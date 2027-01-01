@@ -15,7 +15,7 @@ import kotlin.math.min
 class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : View(context) {
     private data class Series(val name:String,val color:Int,val damage:Float,val range:Float,val rate:Float,val tier2:List<String>,val tier3A:List<String>,val tier3B:List<String>)
     private data class Tower(val x:Float,val y:Float,val kind:Int,var level:Int=1,var branch:Int=0,var finalBranch:Int=0,var cooldown:Float=0f)
-    private data class Enemy(var progress:Float,var hp:Float,val maxHp:Float,val speed:Float,val boss:Boolean,val lane:Int=0,var x:Float=0f,var y:Float=0f)
+    private data class Enemy(var progress:Float,var hp:Float,val maxHp:Float,val speed:Float,val boss:Boolean,val lane:Int=0,val archetype:Int=0,var x:Float=0f,var y:Float=0f)
     private data class Shot(val x:Float,val y:Float,val color:Int,var life:Float=.18f)
     private val d=resources.displayMetrics.density
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
@@ -83,8 +83,20 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
         pathLen2=0f;for(i in 0 until path2.size-1)pathLen2+=hypot(path2[i+1].first-path2[i].first,path2[i+1].second-path2[i].second)
         p.color=Color.rgb(224,197,120);c.drawCircle(path.first().first,path.first().second,cell*.22f,p)
         p.color=Color.rgb(190,70,62);c.drawCircle(path.last().first,path.last().second,cell*.28f,p)
-        enemies.forEach{e->val pt=point(e.progress,e.lane);e.x=pt.first;e.y=pt.second;p.color=if(e.boss)Color.rgb(180,54,46) else Color.rgb(207,174,107);c.drawCircle(e.x,e.y,cell*if(e.boss).28f else .18f,p)
-            p.color=Color.DKGRAY;c.drawRect(e.x-cell*.22f,e.y-cell*.36f,e.x+cell*.22f,e.y-cell*.29f,p);p.color=Color.GREEN;c.drawRect(e.x-cell*.22f,e.y-cell*.34f,e.x-cell*.22f+cell*.44f*(e.hp/e.maxHp).coerceIn(0f,1f),e.y-cell*.29f,p)}
+        enemies.forEach{e->
+            val pt=point(e.progress,e.lane);e.x=pt.first;e.y=pt.second
+            val radius=cell*if(e.boss).29f else .18f
+            p.color=if(e.boss)Color.rgb(181,48,43) else when(e.archetype){0->Color.rgb(215,178,105);1->Color.rgb(119,151,169);2->Color.rgb(174,117,72);else->Color.rgb(135,103,155)}
+            when(e.archetype){
+                1->{c.drawRoundRect(e.x-radius,e.y-radius*.8f,e.x+radius,e.y+radius*.8f,radius*.3f,radius*.3f,p);p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.LTGRAY;c.drawCircle(e.x,e.y,radius*.85f,p);p.style=Paint.Style.FILL}
+                2->{val shape=Path().apply{moveTo(e.x,e.y-radius);lineTo(e.x+radius,e.y+radius*.7f);lineTo(e.x-radius,e.y+radius*.7f);close()};c.drawPath(shape,p)}
+                3->{c.drawRect(e.x-radius,e.y-radius,e.x+radius,e.y+radius,p);p.color=Color.rgb(205,178,220);c.drawCircle(e.x,e.y,radius*.35f,p)}
+                else->c.drawCircle(e.x,e.y,radius,p)
+            }
+            if(e.boss){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.rgb(255,194,106);c.drawCircle(e.x,e.y,radius*1.25f,p);p.style=Paint.Style.FILL}
+            p.color=Color.DKGRAY;c.drawRoundRect(e.x-radius,e.y-radius-dp(5f),e.x+radius,e.y-radius-dp(1f),dp(2f),dp(2f),p)
+            p.color=Color.rgb(91,190,106);c.drawRect(e.x-radius,e.y-radius-dp(5f),e.x-radius+radius*2f*(e.hp/e.maxHp).coerceIn(0f,1f),e.y-radius-dp(1f),p)
+        }
         towers.forEach{t->val s=series[chosen[t.kind]];p.color=(s.color and 0x00ffffff) or (70 shl 24);c.drawCircle(t.x,t.y,cell*.43f,p);p.color=s.color;c.drawCircle(t.x,t.y,cell*.24f,p);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.09f,p)
             if(picked===t){p.style=Paint.Style.STROKE;p.strokeWidth=dp(2f);p.color=Color.WHITE;c.drawCircle(t.x,t.y,cell*.48f,p);p.style=Paint.Style.FILL};txt(c,towerName(t),t.x,t.y+cell*.42f,dp(8f),Color.WHITE,true)}
         shots.forEach{p.color=it.color;c.drawCircle(it.x,it.y,dp(4f),p)}
@@ -107,7 +119,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private fun point(progress:Float,lane:Int=0):Pair<Float,Float>{val points=if(lane==1)path2 else path;val plen=if(lane==1)pathLen2 else pathLen;var rem=progress.coerceIn(0f,1f)*plen;for(i in 0 until points.size-1){val a=points[i];val b=points[i+1];val len=hypot(b.first-a.first,b.second-a.second);if(rem<=len||i==points.size-2){val f=(rem/len.coerceAtLeast(1f)).coerceIn(0f,1f);return a.first+(b.first-a.first)*f to a.second+(b.second-a.second)*f};rem-=len};return points.last()}
     private fun onRoute(x:Float,y:Float):Boolean{for(i in 0 until path.size-1){val a=path[i];val b=path[i+1];val dx=b.first-a.first;val dy=b.second-a.second;val t=(((x-a.first)*dx+(y-a.second)*dy)/(dx*dx+dy*dy).coerceAtLeast(1f)).coerceIn(0f,1f);if(hypot(x-a.first-t*dx,y-a.second-t*dy)<min(map.width()/9f,map.height()/10f)*.38f)return true};if(wave>=11){for(i in 0 until path2.size-1){val a=path2[i];val b=path2[i+1];val dx=b.first-a.first;val dy=b.second-a.second;val t=(((x-a.first)*dx+(y-a.second)*dy)/(dx*dx+dy*dy).coerceAtLeast(1f)).coerceIn(0f,1f);if(hypot(x-a.first-t*dx,y-a.second-t*dy)<min(map.width()/9f,map.height()/10f)*.38f)return true}};return false}
     private fun tick(dt:Float){
-        if(running){spawnTimer-=dt;val count=7+wave*2;if(spawned<count&&spawnTimer<=0f){val boss=wave%5==0&&spawned>=count-(if(wave==30)2 else 1);val hp=(65f+wave*23f)*(if(boss)7f else 1f);enemies.add(Enemy(0f,hp,hp,(.035f+wave*.0012f)*(if(boss).62f else 1f),boss,if(wave>=11)spawned%2 else 0));spawned++;spawnTimer=if(boss)1.4f else (1.05f-wave*.012f).coerceAtLeast(.35f)}}
+        if(running){spawnTimer-=dt;val count=7+wave*2;if(spawned<count&&spawnTimer<=0f){val boss=wave%5==0&&spawned>=count-(if(wave==30)2 else 1);val hp=(65f+wave*23f)*(if(boss)7f else 1f);val archetype=if(boss)4 else (spawned+wave)%4;val typeHp=when(archetype){1->1.65f;2->.72f;3->1.22f;else->1f};val typeSpeed=when(archetype){0->1f;1->.72f;2->1.38f;3->.9f;else->.62f};val finalHp=hp*typeHp;enemies.add(Enemy(0f,finalHp,finalHp,(.035f+wave*.0012f)*(if(boss).62f else typeSpeed),boss,if(wave>=11)spawned%2 else 0,archetype));spawned++;spawnTimer=if(boss)1.4f else (1.05f-wave*.012f).coerceAtLeast(.35f)}}
         enemies.forEach{it.progress+=it.speed*dt};val escaped=enemies.filter{it.progress>=1f};if(escaped.isNotEmpty()){lives-=escaped.size;enemies.removeAll(escaped.toSet());if(lives<=0){lives=0;over=true}}
         towers.forEach{t->t.cooldown-=dt;if(t.cooldown<=0f){val s=series[chosen[t.kind]];val branchRange=(if(t.branch==2)1.28f else 1f)*(if(t.finalBranch==2)1.16f else 1f);val branchDamage=(if(t.branch==1)1.45f else 1f)*(if(t.finalBranch==1)1.38f else 1f);val branchRate=(if(t.branch==1)1.18f else if(t.branch==2).78f else 1f)*(if(t.finalBranch==2)1.12f else 1f);val range=s.range*d*(1f+(t.level-1)*.12f)*branchRange;val target=enemies.filter{hypot(it.x-t.x,it.y-t.y)<=range}.maxByOrNull{it.progress};if(target!=null){target.hp-=s.damage*(1f+(t.level-1)*.72f)*branchDamage;shots.add(Shot(target.x,target.y,s.color));t.cooldown=s.rate*(1f-(t.level-1)*.07f).coerceAtLeast(.65f)/branchRate;if(target.hp<=0f){enemies.remove(target);kills++;gold+=if(target.boss)120 else 15;message="敌人被击退，获得资源"}}}}
         shots.forEach{it.life-=dt};shots.removeAll{it.life<=0f};if(running&&spawned>=7+wave*2&&enemies.isEmpty()){running=false;if(wave>=30)won=true else message="第 $wave 波完成，可以开始下一波"}
