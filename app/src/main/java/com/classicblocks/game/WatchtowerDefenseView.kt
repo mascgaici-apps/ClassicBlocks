@@ -133,7 +133,21 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
         p.color=Color.rgb(24,34,32);c.drawRect(0f,bottom,w,h,p)
         val gap=dp(6f);val tw=(w-gap*5)/4
         chosen.forEachIndexed{i,si->val r=RectF(gap+i*(tw+gap),bottom+dp(7f),gap+i*(tw+gap)+tw,bottom+dp(47f));p.color=if(i==active)series[si].color else Color.rgb(50,60,55);c.drawRoundRect(r,dp(7f),dp(7f),p);txt(c,series[si].name,r.centerX(),r.centerY()+dp(5f),dp(13f),Color.WHITE,i==active)}
-        val detail=picked?.let{t->if((t.level==4&&t.branch==0)||(t.level==7&&t.finalBranch==0))towerName(t)+" · 请选择分支" else towerName(t)+" · "+t.level+"/7级 · 升级 "+(80*t.level)}?:"点空地建塔（100资源）· 点已有塔查看升级";txt(c,detail,w*.39f,bottom+dp(70f),dp(10f),Color.LTGRAY)
+        val selected=picked
+        if(selected!=null){
+            val s=series[chosen[selected.kind]]
+            val branchRange=(if(selected.branch==2)1.28f else 1f)*(if(selected.finalBranch==2)1.16f else 1f)
+            val branchDamage=(if(selected.branch==1)1.45f else 1f)*(if(selected.finalBranch==1)1.38f else 1f)
+            val branchRate=(if(selected.branch==1)1.18f else if(selected.branch==2).78f else 1f)*(if(selected.finalBranch==2)1.12f else 1f)
+            val damage=s.damage*(1f+(selected.level-1)*.72f)*branchDamage
+            val range=s.range*(1f+(selected.level-1)*.12f)*branchRange
+            val interval=s.rate*(1f-(selected.level-1)*.07f).coerceAtLeast(.65f)/branchRate
+            val branchHint=if((selected.level==4&&selected.branch==0)||(selected.level==7&&selected.finalBranch==0))" · 待选分支" else ""
+            txt(c,towerName(selected)+" · "+selected.level+"/7级"+branchHint,w*.39f,bottom+dp(60f),dp(10f),Color.WHITE,true)
+            txt(c,"原型参数 伤害 "+damage.toInt()+" · 射程 "+range.toInt()+" · 间隔 "+String.format(java.util.Locale.US,"%.2f",interval)+"秒 · 升级 "+(80*selected.level),w*.39f,bottom+dp(75f),dp(8f),Color.LTGRAY)
+        }else{
+            txt(c,"点空地建塔（100资源）· 点已有塔查看属性与升级",w*.39f,bottom+dp(70f),dp(9f),Color.LTGRAY)
+        }
         val pauseBox=RectF(w*.76f,bottom+dp(52f),w-dp(8f),bottom+dp(77f));p.color=Color.rgb(62,76,69);c.drawRoundRect(pauseBox,dp(6f),dp(6f),p);txt(c,if(paused)"继续" else "暂停",pauseBox.centerX(),pauseBox.centerY()+dp(4f),dp(11f),Color.WHITE,true)
         val a=RectF(dp(10f),bottom+dp(82f),w*.48f,bottom+dp(128f));val b=RectF(w*.52f,bottom+dp(82f),w-dp(10f),bottom+dp(128f))
         p.color=Color.rgb(123,86,42);c.drawRoundRect(a,dp(9f),dp(9f),p);c.drawRoundRect(b,dp(9f),dp(9f),p)
