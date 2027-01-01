@@ -30,7 +30,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private val towers=mutableListOf<Tower>()
     private val enemies=mutableListOf<Enemy>()
     private val shots=mutableListOf<Shot>()
-    private var active=0; private var picked:Tower?=null
+    private var active=0; private var picked:Tower?=null; private var gameStarted=false
     private var gold=1200; private var wave=0; private var spawned=0; private var kills=0; private var lives=20
     private var running=false; private var paused=false; private var spawnTimer=0f; private var over=false; private var won=false
     private var message="选择四种不同塔系"
@@ -43,7 +43,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     }
     override fun onDraw(c:Canvas){
         super.onDraw(c);w=width.toFloat();h=height.toFloat();c.drawColor(Color.rgb(16,27,26))
-        if(chosen.size<4) drawPicker(c) else {
+        if(!gameStarted) drawPicker(c) else {
             drawGame(c)
             if(!over&&!won&&!paused){val now=System.currentTimeMillis();val dt=((now-last).coerceIn(0,60)/1000f);last=now;tick(dt);postInvalidateDelayed(33)}
         }
@@ -115,9 +115,9 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
     private fun startWave(){if(running||over||won||wave>=30)return;wave++;spawned=0;spawnTimer=.3f;running=true;message=if(wave%5==0)"Boss波来袭！" else "敌人正在沿路线进攻"}
     override fun onTouchEvent(e:MotionEvent):Boolean{if(e.action!=MotionEvent.ACTION_UP)return true;val x=e.x;val y=e.y
         if(over||won){onExit();return true}
-        if(chosen.size<4){val gap=dp(12f);val cw=(w-gap*3)/2;val ch=min(dp(112f),h*.17f);val sy=h*.31f
+        if(!gameStarted){val gap=dp(12f);val cw=(w-gap*3)/2;val ch=min(dp(112f),h*.17f);val sy=h*.31f
             series.indices.forEach{i->val r=RectF(gap+(i%2)*(cw+gap),sy+(i/2)*(ch+gap),gap+(i%2)*(cw+gap)+cw,sy+(i/2)*(ch+gap)+ch);if(r.contains(x,y)){if(i in chosen)chosen.remove(i)else if(chosen.size<4)chosen.add(i);invalidate();return true}}
-            if(y>h*.82f&&chosen.size==4){last=System.currentTimeMillis();invalidate()};return true}
+            if(y>h*.82f&&chosen.size==4){gameStarted=true;last=System.currentTimeMillis();message="开始守塔";invalidate();return true};return true}
         val bottom=h-dp(138f);if(y in (bottom+dp(52f))..(bottom+dp(77f)) && x>w*.75f){paused=!paused;last=System.currentTimeMillis();message=if(paused)"游戏已暂停" else "继续守塔";invalidate();return true};if(y in (bottom+dp(7f))..(bottom+dp(47f))){val gap=dp(6f);val tw=(w-gap*5)/4;val i=((x-gap)/(tw+gap)).toInt();if(i in 0..3){active=i;picked=null;message="当前塔系："+series[chosen[i]].name};invalidate();return true}
         if(y>=bottom+dp(82f)){if(x<w*.5f)startWave()else picked?.let{t->
             if(t.level==4 && t.branch==0){t.branch=if(x<w*.76f)1 else 2;message="已选择二级塔："+towerName(t)}
@@ -128,7 +128,7 @@ class WatchtowerDefenseView(context: Context, private val onExit: () -> Unit) : 
             val gx=((x-map.left)/cell).toInt().coerceIn(0,8);val gy=((y-map.top)/cell).toInt().coerceIn(0,9)
             val tx=map.left+(gx+.5f)*cell;val ty=map.top+(gy+.5f)*cell
             val near=towers.minByOrNull{hypot(it.x-tx,it.y-ty)}
-            if(near!=null&&hypot(near.x-tx,near.y-ty)<cell*.42f){picked=near;message=towerName(near)+" · 进阶 "+near.level+"/7}
+            if(near!=null&&hypot(near.x-tx,near.y-ty)<cell*.42f){picked=near;message=towerName(near)+" · 进阶 "+near.level+"/7"}
             else if(!onRoute(tx,ty)&&towers.none{hypot(it.x-tx,it.y-ty)<cell*.65f}){if(gold>=100){gold-=100;towers.add(Tower(tx,ty,active));picked=towers.last();message="建造完成："+series[chosen[active]].name+"之塔"}else message="资源不足，建造需要100"}
             else message=if(onRoute(tx,ty))"不能在怪物道路上建塔" else "这里已经有防御塔";invalidate();return true}
         invalidate();return true
